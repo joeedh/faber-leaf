@@ -83,23 +83,23 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `imageEditor` | struct |  |  |  |
 | `imageEditor.imageUser` | struct |  |  |  |
 | `imageEditor.imageUser.image` | struct |  |  |  |
-| `imageEditor.imageUser.image.flag` | prop | FlagProperty | Flag | enum {1, 2, 4, SELECT, HIDE, UPDATE} |
+| `imageEditor.imageUser.image.flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, UPDATE} |
 | `imageEditor.imageUser.image.genColor` | prop | Vec4Property | Color | range 0..1 |
-| `imageEditor.imageUser.image.genType` | prop | EnumProperty | Generator | enum {0, 1, COLOR, UVGRID} |
-| `imageEditor.imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `imageEditor.imageUser.image.genType` | prop | EnumProperty | Generator | enum {COLOR, UVGRID} |
+| `imageEditor.imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `imageEditor.imageUser.image.graph_id` | prop | IntProperty | Graph ID |  |
 | `imageEditor.imageUser.image.height` | prop | IntProperty | Height | range 1..16384 |
 | `imageEditor.imageUser.image.inputs` | list |  |  |  |
-| `imageEditor.imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `imageEditor.imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `imageEditor.imageUser.image.lib_id` | prop | IntProperty | Lib ID |  |
 | `imageEditor.imageUser.image.name` | prop | StringProperty | name |  |
 | `imageEditor.imageUser.image.outputs` | list |  |  |  |
-| `imageEditor.imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `imageEditor.imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `imageEditor.imageUser.image.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `imageEditor.imageUser.image.outputs[n].name` | prop | StringProperty | Name |  |
 | `imageEditor.imageUser.image.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `imageEditor.imageUser.image.ready` | prop | BoolProperty | Ready |  |
-| `imageEditor.imageUser.image.type` | prop | EnumProperty | Image Type | enum {0, 1, 2, 3, GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
+| `imageEditor.imageUser.image.type` | prop | EnumProperty | Image Type | enum {GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
 | `imageEditor.imageUser.image.url` | prop | StringProperty | URL |  |
 | `imageEditor.imageUser.image.width` | prop | IntProperty | Width | range 1..16384 |
 | `imageEditor.pos` | prop | Vec2Property | Position |  |
@@ -143,10 +143,10 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | Path | Kind | Type | UI name | Notes |
 | --- | --- | --- | --- | --- |
 | `light` | struct |  |  |  |
-| `light.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `light.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `light.graph_id` | prop | IntProperty | Graph ID |  |
 | `light.inputs` | list |  |  |  |
-| `light.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `light.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `light.lib_id` | prop | IntProperty | Lib ID |  |
 | `light.name` | prop | StringProperty | name |  |
 | `light.outputs` | list |  |  |  |
@@ -159,31 +159,31 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `material.graph` | struct |  |  |  |
 | `material.graph.nodes` | list |  |  |  |
 | `material.graph.nodes[n].category` | prop | EnumProperty | Category | enum {GENERIC, COLOR, UV} |
-| `material.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `material.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `material.graph.nodes[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `material.graph.nodes[n].imageUser` | struct |  |  |  |
 | `material.graph.nodes[n].imageUser.image` | struct |  |  |  |
-| `material.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {1, 2, 4, SELECT, HIDE, UPDATE} |
+| `material.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, UPDATE} |
 | `material.graph.nodes[n].imageUser.image.genColor` | prop | Vec4Property | Color | range 0..1 |
-| `material.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {0, 1, COLOR, UVGRID} |
-| `material.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `material.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {COLOR, UVGRID} |
+| `material.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `material.graph.nodes[n].imageUser.image.graph_id` | prop | IntProperty | Graph ID |  |
 | `material.graph.nodes[n].imageUser.image.height` | prop | IntProperty | Height | range 1..16384 |
 | `material.graph.nodes[n].imageUser.image.inputs` | list |  |  |  |
-| `material.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `material.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `material.graph.nodes[n].imageUser.image.lib_id` | prop | IntProperty | Lib ID |  |
 | `material.graph.nodes[n].imageUser.image.name` | prop | StringProperty | name |  |
 | `material.graph.nodes[n].imageUser.image.outputs` | list |  |  |  |
-| `material.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `material.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `material.graph.nodes[n].imageUser.image.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `material.graph.nodes[n].imageUser.image.outputs[n].name` | prop | StringProperty | Name |  |
 | `material.graph.nodes[n].imageUser.image.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `material.graph.nodes[n].imageUser.image.ready` | prop | BoolProperty | Ready |  |
-| `material.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {0, 1, 2, 3, GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
+| `material.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
 | `material.graph.nodes[n].imageUser.image.url` | prop | StringProperty | URL |  |
 | `material.graph.nodes[n].imageUser.image.width` | prop | IntProperty | Width | range 1..16384 |
 | `material.graph.nodes[n].inputs` | list |  |  |  |
-| `material.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `material.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `material.graph.nodes[n].inputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `material.graph.nodes[n].inputs[n].name` | prop | StringProperty | Name |  |
 | `material.graph.nodes[n].inputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -191,21 +191,21 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `material.graph.nodes[n].mathFunc` | prop | EnumProperty | Function | enum {ADD, SUB, MUL, DIV, POW, SQRT, FLOOR, CEIL, MIN, MAX, FRACT, TENT, COS, SIN, TAN, ACOS, ASIN, ATAN, ATAN2, LOG, EXP} |
 | `material.graph.nodes[n].mode` | prop | EnumProperty | Mode | enum {MIX, MULTIPLY, DIVIDE, ADD, SUBTRACT} |
 | `material.graph.nodes[n].outputs` | list |  |  |  |
-| `material.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `material.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `material.graph.nodes[n].outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `material.graph.nodes[n].outputs[n].name` | prop | StringProperty | Name |  |
 | `material.graph.nodes[n].outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `material.graph.nodes[n].outputs[n].value` | prop | Vec4Property | value | range 0..1 |
 | `material.graph.nodes[n].unit` | prop | EnumProperty | Unit | enum {MILLIMETER, CENTIMETER, METER, INCH, FOOT} |
-| `material.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `material.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `material.graph_id` | prop | IntProperty | Graph ID |  |
 | `material.has_shader` | prop | BoolProperty | Has Shader |  |
 | `material.inputs` | list |  |  |  |
-| `material.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `material.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `material.lib_id` | prop | IntProperty | Lib ID |  |
 | `material.name` | prop | StringProperty | name |  |
 | `material.outputs` | list |  |  |  |
-| `material.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `material.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `material.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `material.outputs[n].name` | prop | StringProperty | Name |  |
 | `material.outputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -234,11 +234,11 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `object.data` | dynamicStruct |  |  | dynamic |
 | `object.drawFlag` | prop | FlagProperty | Draw Flags | enum {NONE, FORCE_XRAY, WIREFRAME, TEXTURED} |
 | `object.drawMode` | prop | EnumProperty | Draw Mode | enum {BOUNDS, WIRE, SOLID, TEXTURED} |
-| `object.flag` | prop | FlagProperty | Flag | enum {0, 1, 2, 4, 8, 16, 32, NONE, SELECT, HIDE, LOCKED, HIGHLIGHT, ACTIVE, INTERNAL} |
-| `object.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `object.flag` | prop | FlagProperty | Flag | enum {NONE, SELECT, HIDE, LOCKED, HIGHLIGHT, ACTIVE, INTERNAL} |
+| `object.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `object.graph_id` | prop | IntProperty | Graph ID |  |
 | `object.inputs` | list |  |  |  |
-| `object.inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `object.inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `object.inputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `object.inputs[n].name` | prop | StringProperty | Name |  |
 | `object.inputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -260,37 +260,37 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `object.inputs[n].value.data.m42` | prop | FloatProperty | m42 |  |
 | `object.inputs[n].value.data.m43` | prop | FloatProperty | m43 |  |
 | `object.inputs[n].value.data.m44` | prop | FloatProperty | m44 |  |
-| `object.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `object.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `object.lib_id` | prop | IntProperty | Lib ID |  |
 | `object.material` | struct |  |  |  |
 | `object.material.graph` | struct |  |  |  |
 | `object.material.graph.nodes` | list |  |  |  |
 | `object.material.graph.nodes[n].category` | prop | EnumProperty | Category | enum {GENERIC, COLOR, UV} |
-| `object.material.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `object.material.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `object.material.graph.nodes[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `object.material.graph.nodes[n].imageUser` | struct |  |  |  |
 | `object.material.graph.nodes[n].imageUser.image` | struct |  |  |  |
-| `object.material.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {1, 2, 4, SELECT, HIDE, UPDATE} |
+| `object.material.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, UPDATE} |
 | `object.material.graph.nodes[n].imageUser.image.genColor` | prop | Vec4Property | Color | range 0..1 |
-| `object.material.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {0, 1, COLOR, UVGRID} |
-| `object.material.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `object.material.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {COLOR, UVGRID} |
+| `object.material.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `object.material.graph.nodes[n].imageUser.image.graph_id` | prop | IntProperty | Graph ID |  |
 | `object.material.graph.nodes[n].imageUser.image.height` | prop | IntProperty | Height | range 1..16384 |
 | `object.material.graph.nodes[n].imageUser.image.inputs` | list |  |  |  |
-| `object.material.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `object.material.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `object.material.graph.nodes[n].imageUser.image.lib_id` | prop | IntProperty | Lib ID |  |
 | `object.material.graph.nodes[n].imageUser.image.name` | prop | StringProperty | name |  |
 | `object.material.graph.nodes[n].imageUser.image.outputs` | list |  |  |  |
-| `object.material.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `object.material.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `object.material.graph.nodes[n].imageUser.image.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `object.material.graph.nodes[n].imageUser.image.outputs[n].name` | prop | StringProperty | Name |  |
 | `object.material.graph.nodes[n].imageUser.image.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `object.material.graph.nodes[n].imageUser.image.ready` | prop | BoolProperty | Ready |  |
-| `object.material.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {0, 1, 2, 3, GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
+| `object.material.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
 | `object.material.graph.nodes[n].imageUser.image.url` | prop | StringProperty | URL |  |
 | `object.material.graph.nodes[n].imageUser.image.width` | prop | IntProperty | Width | range 1..16384 |
 | `object.material.graph.nodes[n].inputs` | list |  |  |  |
-| `object.material.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `object.material.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `object.material.graph.nodes[n].inputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `object.material.graph.nodes[n].inputs[n].name` | prop | StringProperty | Name |  |
 | `object.material.graph.nodes[n].inputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -298,28 +298,28 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `object.material.graph.nodes[n].mathFunc` | prop | EnumProperty | Function | enum {ADD, SUB, MUL, DIV, POW, SQRT, FLOOR, CEIL, MIN, MAX, FRACT, TENT, COS, SIN, TAN, ACOS, ASIN, ATAN, ATAN2, LOG, EXP} |
 | `object.material.graph.nodes[n].mode` | prop | EnumProperty | Mode | enum {MIX, MULTIPLY, DIVIDE, ADD, SUBTRACT} |
 | `object.material.graph.nodes[n].outputs` | list |  |  |  |
-| `object.material.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `object.material.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `object.material.graph.nodes[n].outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `object.material.graph.nodes[n].outputs[n].name` | prop | StringProperty | Name |  |
 | `object.material.graph.nodes[n].outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `object.material.graph.nodes[n].outputs[n].value` | prop | Vec4Property | value | range 0..1 |
 | `object.material.graph.nodes[n].unit` | prop | EnumProperty | Unit | enum {MILLIMETER, CENTIMETER, METER, INCH, FOOT} |
-| `object.material.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `object.material.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `object.material.graph_id` | prop | IntProperty | Graph ID |  |
 | `object.material.has_shader` | prop | BoolProperty | Has Shader |  |
 | `object.material.inputs` | list |  |  |  |
-| `object.material.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `object.material.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `object.material.lib_id` | prop | IntProperty | Lib ID |  |
 | `object.material.name` | prop | StringProperty | name |  |
 | `object.material.outputs` | list |  |  |  |
-| `object.material.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `object.material.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `object.material.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `object.material.outputs[n].name` | prop | StringProperty | Name |  |
 | `object.material.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `object.material.shader` | dynamicStruct |  |  | dynamic |
 | `object.name` | prop | StringProperty | name |  |
 | `object.outputs` | list |  |  |  |
-| `object.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `object.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `object.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `object.outputs[n].name` | prop | StringProperty | Name |  |
 | `object.outputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -350,11 +350,11 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `objects[n].data` | dynamicStruct |  |  | dynamic |
 | `objects[n].drawFlag` | prop | FlagProperty | Draw Flags | enum {NONE, FORCE_XRAY, WIREFRAME, TEXTURED} |
 | `objects[n].drawMode` | prop | EnumProperty | Draw Mode | enum {BOUNDS, WIRE, SOLID, TEXTURED} |
-| `objects[n].flag` | prop | FlagProperty | Flag | enum {0, 1, 2, 4, 8, 16, 32, NONE, SELECT, HIDE, LOCKED, HIGHLIGHT, ACTIVE, INTERNAL} |
-| `objects[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `objects[n].flag` | prop | FlagProperty | Flag | enum {NONE, SELECT, HIDE, LOCKED, HIGHLIGHT, ACTIVE, INTERNAL} |
+| `objects[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `objects[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].inputs` | list |  |  |  |
-| `objects[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `objects[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `objects[n].inputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].inputs[n].name` | prop | StringProperty | Name |  |
 | `objects[n].inputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -376,37 +376,37 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `objects[n].inputs[n].value.data.m42` | prop | FloatProperty | m42 |  |
 | `objects[n].inputs[n].value.data.m43` | prop | FloatProperty | m43 |  |
 | `objects[n].inputs[n].value.data.m44` | prop | FloatProperty | m44 |  |
-| `objects[n].lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `objects[n].lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `objects[n].lib_id` | prop | IntProperty | Lib ID |  |
 | `objects[n].material` | struct |  |  |  |
 | `objects[n].material.graph` | struct |  |  |  |
 | `objects[n].material.graph.nodes` | list |  |  |  |
 | `objects[n].material.graph.nodes[n].category` | prop | EnumProperty | Category | enum {GENERIC, COLOR, UV} |
-| `objects[n].material.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `objects[n].material.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `objects[n].material.graph.nodes[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].material.graph.nodes[n].imageUser` | struct |  |  |  |
 | `objects[n].material.graph.nodes[n].imageUser.image` | struct |  |  |  |
-| `objects[n].material.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {1, 2, 4, SELECT, HIDE, UPDATE} |
+| `objects[n].material.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, UPDATE} |
 | `objects[n].material.graph.nodes[n].imageUser.image.genColor` | prop | Vec4Property | Color | range 0..1 |
-| `objects[n].material.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {0, 1, COLOR, UVGRID} |
-| `objects[n].material.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `objects[n].material.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {COLOR, UVGRID} |
+| `objects[n].material.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `objects[n].material.graph.nodes[n].imageUser.image.graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].material.graph.nodes[n].imageUser.image.height` | prop | IntProperty | Height | range 1..16384 |
 | `objects[n].material.graph.nodes[n].imageUser.image.inputs` | list |  |  |  |
-| `objects[n].material.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `objects[n].material.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `objects[n].material.graph.nodes[n].imageUser.image.lib_id` | prop | IntProperty | Lib ID |  |
 | `objects[n].material.graph.nodes[n].imageUser.image.name` | prop | StringProperty | name |  |
 | `objects[n].material.graph.nodes[n].imageUser.image.outputs` | list |  |  |  |
-| `objects[n].material.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `objects[n].material.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `objects[n].material.graph.nodes[n].imageUser.image.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].material.graph.nodes[n].imageUser.image.outputs[n].name` | prop | StringProperty | Name |  |
 | `objects[n].material.graph.nodes[n].imageUser.image.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `objects[n].material.graph.nodes[n].imageUser.image.ready` | prop | BoolProperty | Ready |  |
-| `objects[n].material.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {0, 1, 2, 3, GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
+| `objects[n].material.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
 | `objects[n].material.graph.nodes[n].imageUser.image.url` | prop | StringProperty | URL |  |
 | `objects[n].material.graph.nodes[n].imageUser.image.width` | prop | IntProperty | Width | range 1..16384 |
 | `objects[n].material.graph.nodes[n].inputs` | list |  |  |  |
-| `objects[n].material.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `objects[n].material.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `objects[n].material.graph.nodes[n].inputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].material.graph.nodes[n].inputs[n].name` | prop | StringProperty | Name |  |
 | `objects[n].material.graph.nodes[n].inputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -414,28 +414,28 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `objects[n].material.graph.nodes[n].mathFunc` | prop | EnumProperty | Function | enum {ADD, SUB, MUL, DIV, POW, SQRT, FLOOR, CEIL, MIN, MAX, FRACT, TENT, COS, SIN, TAN, ACOS, ASIN, ATAN, ATAN2, LOG, EXP} |
 | `objects[n].material.graph.nodes[n].mode` | prop | EnumProperty | Mode | enum {MIX, MULTIPLY, DIVIDE, ADD, SUBTRACT} |
 | `objects[n].material.graph.nodes[n].outputs` | list |  |  |  |
-| `objects[n].material.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `objects[n].material.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `objects[n].material.graph.nodes[n].outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].material.graph.nodes[n].outputs[n].name` | prop | StringProperty | Name |  |
 | `objects[n].material.graph.nodes[n].outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `objects[n].material.graph.nodes[n].outputs[n].value` | prop | Vec4Property | value | range 0..1 |
 | `objects[n].material.graph.nodes[n].unit` | prop | EnumProperty | Unit | enum {MILLIMETER, CENTIMETER, METER, INCH, FOOT} |
-| `objects[n].material.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `objects[n].material.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `objects[n].material.graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].material.has_shader` | prop | BoolProperty | Has Shader |  |
 | `objects[n].material.inputs` | list |  |  |  |
-| `objects[n].material.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `objects[n].material.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `objects[n].material.lib_id` | prop | IntProperty | Lib ID |  |
 | `objects[n].material.name` | prop | StringProperty | name |  |
 | `objects[n].material.outputs` | list |  |  |  |
-| `objects[n].material.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `objects[n].material.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `objects[n].material.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].material.outputs[n].name` | prop | StringProperty | Name |  |
 | `objects[n].material.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `objects[n].material.shader` | dynamicStruct |  |  | dynamic |
 | `objects[n].name` | prop | StringProperty | name |  |
 | `objects[n].outputs` | list |  |  |  |
-| `objects[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `objects[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `objects[n].outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `objects[n].outputs[n].name` | prop | StringProperty | Name |  |
 | `objects[n].outputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -469,10 +469,10 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `propsEditor.texture.brightness` | prop | FloatProperty | Brightness | range -5..5 |
 | `propsEditor.texture.contrast` | prop | FloatProperty | Contrast | range 0.001..100 |
 | `propsEditor.texture.generator` | dynamicStruct |  |  | dynamic |
-| `propsEditor.texture.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `propsEditor.texture.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `propsEditor.texture.graph_id` | prop | IntProperty | Graph ID |  |
 | `propsEditor.texture.inputs` | list |  |  |  |
-| `propsEditor.texture.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `propsEditor.texture.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `propsEditor.texture.lib_id` | prop | IntProperty | Lib ID |  |
 | `propsEditor.texture.mode` | prop | EnumProperty | Mode | enum {SimpleNoise, MoireNoise, CombPattern, GaborNoise} |
 | `propsEditor.texture.name` | prop | StringProperty | name |  |
@@ -502,16 +502,16 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `scene.envlight.ao_dist` | prop | FloatProperty | Distance |  |
 | `scene.envlight.ao_fac` | prop | FloatProperty | Factor |  |
 | `scene.envlight.color` | prop | Vec3Property | Color | range 0..1 |
-| `scene.envlight.flag` | prop | FlagProperty | flag | enum {1, USE_AO} |
+| `scene.envlight.flag` | prop | FlagProperty | flag | enum {USE_AO} |
 | `scene.envlight.power` | prop | FloatProperty | Power |  |
-| `scene.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `scene.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `scene.graph_id` | prop | IntProperty | Graph ID |  |
 | `scene.inputs` | list |  |  |  |
-| `scene.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `scene.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `scene.lib_id` | prop | IntProperty | Lib ID |  |
 | `scene.name` | prop | StringProperty | name |  |
 | `scene.outputs` | list |  |  |  |
-| `scene.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `scene.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `scene.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `scene.outputs[n].name` | prop | StringProperty | Name |  |
 | `scene.outputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -622,10 +622,10 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `scene.tools.sculptcore.brush.falloff` | prop | Curve1DProperty | Falloff |  |
 | `scene.tools.sculptcore.brush.falloff2` | prop | Curve1DProperty | Falloff |  |
 | `scene.tools.sculptcore.brush.flag` | prop | FlagProperty | Flag | enum {SELECT, SHARED_SIZE, DYNTOPO, INVERT_CONCAVE_FILTER, MULTIGRID_SMOOTH, PLANAR_SMOOTH, CURVE_RAKE_ONLY_POS_X, INVERT, LINE_FALLOFF, SQUARE, USE_LINE_CURVE, ACCUMULATE, AUTOMASK_CAVITY, AUTOMASK_CAVITY_INVERT, AUTOMASK_CAVITY_CURVE, AUTOMASK_VIEW_NORMAL, CULL_BACKFACES, SHARED_CULL_BACKFACES} |
-| `scene.tools.sculptcore.brush.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `scene.tools.sculptcore.brush.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `scene.tools.sculptcore.brush.graph_id` | prop | IntProperty | Graph ID |  |
 | `scene.tools.sculptcore.brush.inputs` | list |  |  |  |
-| `scene.tools.sculptcore.brush.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `scene.tools.sculptcore.brush.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `scene.tools.sculptcore.brush.lib_id` | prop | IntProperty | Lib ID |  |
 | `scene.tools.sculptcore.brush.name` | prop | StringProperty | name |  |
 | `scene.tools.sculptcore.brush.normalfac` | prop | FloatProperty | Normal Fac | range 0..1 |
@@ -645,18 +645,18 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `scene.tools.sculptcore.brush.strength` | prop | FloatProperty | Strength | range 0.001..2 |
 | `scene.tools.sculptcore.brush.strokeMethod` | prop | EnumProperty | Stroke Method | enum {PATH, ANCHORED, DRAG_DOT} |
 | `scene.tools.sculptcore.brush.texUser` | struct |  |  |  |
-| `scene.tools.sculptcore.brush.texUser.flag` | prop | FlagProperty | flag | enum {1, 2, 4, 8, 16, 32, SELECT, RAKE, CONSTANT_SIZE, FANCY_RAKE, ORIGINAL_CO, CURVED} |
-| `scene.tools.sculptcore.brush.texUser.mode` | prop | EnumProperty | Mode | enum {0, 1, 2, GLOBAL, VIEWPLANE, VIEW_REPEAT} |
+| `scene.tools.sculptcore.brush.texUser.flag` | prop | FlagProperty | flag | enum {SELECT, RAKE, CONSTANT_SIZE, FANCY_RAKE, ORIGINAL_CO, CURVED} |
+| `scene.tools.sculptcore.brush.texUser.mode` | prop | EnumProperty | Mode | enum {GLOBAL, VIEWPLANE, VIEW_REPEAT} |
 | `scene.tools.sculptcore.brush.texUser.pinch` | prop | FloatProperty | Tex Pinch | range -1..1 |
 | `scene.tools.sculptcore.brush.texUser.scale` | prop | FloatProperty | Scale | range 0.0001..1000 |
 | `scene.tools.sculptcore.brush.texUser.texture` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.texUser.texture.brightness` | prop | FloatProperty | Brightness | range -5..5 |
 | `scene.tools.sculptcore.brush.texUser.texture.contrast` | prop | FloatProperty | Contrast | range 0.001..100 |
 | `scene.tools.sculptcore.brush.texUser.texture.generator` | dynamicStruct |  |  | dynamic |
-| `scene.tools.sculptcore.brush.texUser.texture.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `scene.tools.sculptcore.brush.texUser.texture.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `scene.tools.sculptcore.brush.texUser.texture.graph_id` | prop | IntProperty | Graph ID |  |
 | `scene.tools.sculptcore.brush.texUser.texture.inputs` | list |  |  |  |
-| `scene.tools.sculptcore.brush.texUser.texture.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `scene.tools.sculptcore.brush.texUser.texture.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `scene.tools.sculptcore.brush.texUser.texture.lib_id` | prop | IntProperty | Lib ID |  |
 | `scene.tools.sculptcore.brush.texUser.texture.mode` | prop | EnumProperty | Mode | enum {SimpleNoise, MoireNoise, CombPattern, GaborNoise} |
 | `scene.tools.sculptcore.brush.texUser.texture.name` | prop | StringProperty | name |  |
@@ -726,7 +726,7 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `settings.autosaveIntervalMinutes` | prop | FloatProperty | Autosave Interval | range 0.5..120 |
 | `settings.autosaveMaxBackups` | prop | IntProperty | Max Backups | range 1..50 |
 | `settings.autosaveToProjectDir` | prop | BoolProperty | Autosave Next To Project |  |
-| `settings.brushSet` | prop | EnumProperty | Brush Set | enum {0, 1, 2, HIGH_RES, MEDIUM_RES, DEFAULT} |
+| `settings.brushSet` | prop | EnumProperty | Brush Set | enum {HIGH_RES, MEDIUM_RES, DEFAULT} |
 | `settings.featureFlags` | struct |  |  |  |
 | `settings.featureFlags.sculptcore_auto_defrag` | prop | BoolProperty | sculptcore.auto_defrag |  |
 | `settings.featureFlags.sculptcore_backface_cull` | prop | BoolProperty | Backface Culling |  |
@@ -759,31 +759,31 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `shadernetwork.graph` | struct |  |  |  |
 | `shadernetwork.graph.nodes` | list |  |  |  |
 | `shadernetwork.graph.nodes[n].category` | prop | EnumProperty | Category | enum {GENERIC, COLOR, UV} |
-| `shadernetwork.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `shadernetwork.graph.nodes[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `shadernetwork.graph.nodes[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `shadernetwork.graph.nodes[n].imageUser` | struct |  |  |  |
 | `shadernetwork.graph.nodes[n].imageUser.image` | struct |  |  |  |
-| `shadernetwork.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {1, 2, 4, SELECT, HIDE, UPDATE} |
+| `shadernetwork.graph.nodes[n].imageUser.image.flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, UPDATE} |
 | `shadernetwork.graph.nodes[n].imageUser.image.genColor` | prop | Vec4Property | Color | range 0..1 |
-| `shadernetwork.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {0, 1, COLOR, UVGRID} |
-| `shadernetwork.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `shadernetwork.graph.nodes[n].imageUser.image.genType` | prop | EnumProperty | Generator | enum {COLOR, UVGRID} |
+| `shadernetwork.graph.nodes[n].imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `shadernetwork.graph.nodes[n].imageUser.image.graph_id` | prop | IntProperty | Graph ID |  |
 | `shadernetwork.graph.nodes[n].imageUser.image.height` | prop | IntProperty | Height | range 1..16384 |
 | `shadernetwork.graph.nodes[n].imageUser.image.inputs` | list |  |  |  |
-| `shadernetwork.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `shadernetwork.graph.nodes[n].imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `shadernetwork.graph.nodes[n].imageUser.image.lib_id` | prop | IntProperty | Lib ID |  |
 | `shadernetwork.graph.nodes[n].imageUser.image.name` | prop | StringProperty | name |  |
 | `shadernetwork.graph.nodes[n].imageUser.image.outputs` | list |  |  |  |
-| `shadernetwork.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `shadernetwork.graph.nodes[n].imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `shadernetwork.graph.nodes[n].imageUser.image.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `shadernetwork.graph.nodes[n].imageUser.image.outputs[n].name` | prop | StringProperty | Name |  |
 | `shadernetwork.graph.nodes[n].imageUser.image.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `shadernetwork.graph.nodes[n].imageUser.image.ready` | prop | BoolProperty | Ready |  |
-| `shadernetwork.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {0, 1, 2, 3, GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
+| `shadernetwork.graph.nodes[n].imageUser.image.type` | prop | EnumProperty | Image Type | enum {GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
 | `shadernetwork.graph.nodes[n].imageUser.image.url` | prop | StringProperty | URL |  |
 | `shadernetwork.graph.nodes[n].imageUser.image.width` | prop | IntProperty | Width | range 1..16384 |
 | `shadernetwork.graph.nodes[n].inputs` | list |  |  |  |
-| `shadernetwork.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `shadernetwork.graph.nodes[n].inputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `shadernetwork.graph.nodes[n].inputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `shadernetwork.graph.nodes[n].inputs[n].name` | prop | StringProperty | Name |  |
 | `shadernetwork.graph.nodes[n].inputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -791,20 +791,20 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `shadernetwork.graph.nodes[n].mathFunc` | prop | EnumProperty | Function | enum {ADD, SUB, MUL, DIV, POW, SQRT, FLOOR, CEIL, MIN, MAX, FRACT, TENT, COS, SIN, TAN, ACOS, ASIN, ATAN, ATAN2, LOG, EXP} |
 | `shadernetwork.graph.nodes[n].mode` | prop | EnumProperty | Mode | enum {MIX, MULTIPLY, DIVIDE, ADD, SUBTRACT} |
 | `shadernetwork.graph.nodes[n].outputs` | list |  |  |  |
-| `shadernetwork.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `shadernetwork.graph.nodes[n].outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `shadernetwork.graph.nodes[n].outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `shadernetwork.graph.nodes[n].outputs[n].name` | prop | StringProperty | Name |  |
 | `shadernetwork.graph.nodes[n].outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `shadernetwork.graph.nodes[n].outputs[n].value` | prop | Vec4Property | value | range 0..1 |
 | `shadernetwork.graph.nodes[n].unit` | prop | EnumProperty | Unit | enum {MILLIMETER, CENTIMETER, METER, INCH, FOOT} |
-| `shadernetwork.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `shadernetwork.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `shadernetwork.graph_id` | prop | IntProperty | Graph ID |  |
 | `shadernetwork.inputs` | list |  |  |  |
-| `shadernetwork.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `shadernetwork.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `shadernetwork.lib_id` | prop | IntProperty | Lib ID |  |
 | `shadernetwork.name` | prop | StringProperty | name |  |
 | `shadernetwork.outputs` | list |  |  |  |
-| `shadernetwork.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `shadernetwork.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `shadernetwork.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `shadernetwork.outputs[n].name` | prop | StringProperty | Name |  |
 | `shadernetwork.outputs[n].uiname` | prop | StringProperty | UI Name |  |
@@ -1448,23 +1448,23 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `uvEditor` | struct |  |  |  |
 | `uvEditor.imageUser` | struct |  |  |  |
 | `uvEditor.imageUser.image` | struct |  |  |  |
-| `uvEditor.imageUser.image.flag` | prop | FlagProperty | Flag | enum {1, 2, 4, SELECT, HIDE, UPDATE} |
+| `uvEditor.imageUser.image.flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, UPDATE} |
 | `uvEditor.imageUser.image.genColor` | prop | Vec4Property | Color | range 0..1 |
-| `uvEditor.imageUser.image.genType` | prop | EnumProperty | Generator | enum {0, 1, COLOR, UVGRID} |
-| `uvEditor.imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 32, 64, 128, 256, 384, SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
+| `uvEditor.imageUser.image.genType` | prop | EnumProperty | Generator | enum {COLOR, UVGRID} |
+| `uvEditor.imageUser.image.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `uvEditor.imageUser.image.graph_id` | prop | IntProperty | Graph ID |  |
 | `uvEditor.imageUser.image.height` | prop | IntProperty | Height | range 1..16384 |
 | `uvEditor.imageUser.image.inputs` | list |  |  |  |
-| `uvEditor.imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {1, 2, 4, 8, SELECT, HIDE, FAKE_USER, NO_SAVE} |
+| `uvEditor.imageUser.image.lib_flag` | prop | FlagProperty | Flag | enum {SELECT, HIDE, FAKE_USER, NO_SAVE} |
 | `uvEditor.imageUser.image.lib_id` | prop | IntProperty | Lib ID |  |
 | `uvEditor.imageUser.image.name` | prop | StringProperty | name |  |
 | `uvEditor.imageUser.image.outputs` | list |  |  |  |
-| `uvEditor.imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {1, 2, 4, 8, 16, 64, 128, SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
+| `uvEditor.imageUser.image.outputs[n].graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, MULTI, NO_MULTI_OUTPUTS, PRIVATE, INSTANCE_API_DEFINE, NO_UI_EDITING} |
 | `uvEditor.imageUser.image.outputs[n].graph_id` | prop | IntProperty | Graph ID |  |
 | `uvEditor.imageUser.image.outputs[n].name` | prop | StringProperty | Name |  |
 | `uvEditor.imageUser.image.outputs[n].uiname` | prop | StringProperty | UI Name |  |
 | `uvEditor.imageUser.image.ready` | prop | BoolProperty | Ready |  |
-| `uvEditor.imageUser.image.type` | prop | EnumProperty | Image Type | enum {0, 1, 2, 3, GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
+| `uvEditor.imageUser.image.type` | prop | EnumProperty | Image Type | enum {GENERATED, BYTE_BUFFER, FLOAT_BUFFER, URL} |
 | `uvEditor.imageUser.image.url` | prop | StringProperty | URL |  |
 | `uvEditor.imageUser.image.width` | prop | IntProperty | Width | range 1..16384 |
 | `uvEditor.pos` | prop | Vec2Property | Position |  |
