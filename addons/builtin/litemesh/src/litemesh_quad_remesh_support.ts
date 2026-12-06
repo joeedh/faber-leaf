@@ -1,6 +1,6 @@
 /**
  * Integration-test support for the host-side quad-remesh path
- * (`sculptcore/documentation/plans/quad-remeshing.md`, M6h). Exposes
+ * (`sculptcore/documentation/plans/quad-remeshing/implementation-overview.md`, M6h). Exposes
  * `globalThis.__quadRemeshTest()`, which the NW.js headless harness drives
  * from `--eval` (see `tests/integration/litemesh_quad_remesh.test.ts`).
  *

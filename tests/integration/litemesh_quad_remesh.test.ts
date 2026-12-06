@@ -1,6 +1,6 @@
 /**
  * Host-side quad-remesh integration + parity test
- * (`sculptcore/documentation/plans/quad-remeshing.md`, M6h).
+ * (`sculptcore/documentation/plans/quad-remeshing/implementation-overview.md`, M6h).
  *
  * Drives the real `litemesh.quad_remesh` ToolOp through the NW.js app
  * headlessly, once per backend, on the deterministic `litemesh-uvsphere` scene —
