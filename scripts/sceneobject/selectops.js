@@ -244,6 +244,11 @@ export class ObjectBoxSelectOp extends ObjectSelectOpBase {
     this.modalEnd(false)
   }
 
+  on_cancel() {
+    this.modal_ctx.view3d.overdraw?.clear()
+    this.modalEnd(true)
+  }
+
   _drawRect(view3d) {
     if (!view3d.overdraw) {
       return

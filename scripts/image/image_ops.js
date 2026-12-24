@@ -3,6 +3,7 @@ import {DataRefProperty} from '../core/lib_api.js'
 import {ImageBlock, ImageTypes} from './image.js'
 import * as platform from '../core/platform.js'
 import bus from '../core/bus.js'
+import {reportDialogError} from '../core/dialog_error.js'
 import {ImageBus} from '../editors/image/ImageBus.js'
 
 export class ImageOp extends ToolOp {
@@ -86,6 +87,7 @@ export class LoadImageOp extends ImageOp {
 
         this.exec(ctx)
       })
+      .catch((err) => reportDialogError(ctx, 'Failed to open image', err))
   }
 
   exec(ctx) {

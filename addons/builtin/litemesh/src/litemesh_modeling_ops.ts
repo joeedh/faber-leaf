@@ -250,9 +250,13 @@ export class SelectBoxLiteMeshOp extends LiteMeshSelectOpBase<{mode: EnumPropert
 
   on_keydown(e: KeyboardEvent): void {
     if (e.code === 'Escape') {
-      this._ctx()?.view3d?.overdraw?.clear()
-      this.modalEnd(true)
+      this.on_cancel()
     }
+  }
+
+  on_cancel(): void {
+    this._ctx()?.view3d?.overdraw?.clear()
+    this.modalEnd(true)
   }
 
   private _drawRect(view3d: SelModalView3D): void {
@@ -398,6 +402,12 @@ export class SelectCircleLiteMeshOp extends LiteMeshSelectOpBase<{radius: FloatP
       this._commit()
       this.modalEnd(e.code === 'Escape')
     }
+  }
+
+  /** The stamps share one open MeshLog step, which has to be closed before the undo. */
+  on_cancel(): void {
+    this._commit()
+    this.modalEnd(true)
   }
 
   modalEnd(wasCancelled: boolean): void {
@@ -1355,9 +1365,13 @@ export class LiteMeshLoopCutOp extends LiteMeshTopoOpBase {
 
   on_keydown(e: KeyboardEvent): void {
     if (e.code === 'Escape') {
-      this._clearPreview()
-      this.modalEnd(true)
+      this.on_cancel()
     }
+  }
+
+  on_cancel(): void {
+    this._clearPreview()
+    this.modalEnd(true)
   }
 
   // Cut happens live in the modal; redo replays via MeshLog.
@@ -1500,9 +1514,13 @@ export class LiteMeshInsetOp extends LiteMeshTopoOpBase {
       this._confirm()
       this.modalEnd(false)
     } else if (e.code === 'Escape') {
-      this._cancel()
-      this.modalEnd(true)
+      this.on_cancel()
     }
+  }
+
+  on_cancel(): void {
+    this._cancel()
+    this.modalEnd(true)
   }
 
   private _confirm(): void {

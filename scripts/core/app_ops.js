@@ -2,6 +2,7 @@
 import {ToolOp, BoolProperty, UndoFlags} from '../path.ux/scripts/pathux.js'
 import * as cconst from './const.js'
 import * as platform from './platform.js'
+import {reportDialogError} from './dialog_error.js'
 import {exportSTLMesh} from '../util/stlformat.js'
 import {formatForFilename, listImportFormats} from './file_formats.js'
 import {genDefaultFile} from './gen_default_file.js'
@@ -88,6 +89,7 @@ export class FileSaveOp extends ToolOp {
         getAppState().autosave?.onProjectSaved()
         ctx.message('File saved')
       })
+      .catch((err) => reportDialogError(ctx, 'Save Error', err))
     //saveFile(getAppState().createFile(), "unnamed."+cconst.FILE_EXT, ["."+cconst.FILE_EXT]);
   }
 }
@@ -131,6 +133,7 @@ export class FileOpenOp extends ToolOp {
         getAppState().saveHandle = undefined
         getAppState().loadFileAsync(data, {reset_toolstack: true, load_screen: true, reset_context: true})
       })
+      .catch((err) => reportDialogError(ctx, 'Open Error', err))
 
     //loadFile(undefined, ["."+cconst.FILE_EXT]).then((filedata) => {
     //getAppState().loadFile(filedata);
@@ -226,6 +229,7 @@ export class FileExportSTL extends ToolOp {
         getAppState().saveHandle = saveHandle
         ctx.message('File saved')
       })
+      .catch((err) => reportDialogError(ctx, 'Export Error', err))
     //saveFile(getAppState().createFile(), "unnamed."+cconst.FILE_EXT, ["."+cconst.FILE_EXT]);
   }
 }
@@ -286,6 +290,7 @@ export class FileImportOp extends ToolOp {
         fmt.importFromBytes(ctx, new Uint8Array(data), filename)
         window.redraw_viewport()
       })
+      .catch((err) => reportDialogError(ctx, 'Import Error', err))
   }
 }
 

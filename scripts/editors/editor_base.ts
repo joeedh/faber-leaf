@@ -1796,6 +1796,7 @@ export class DirectionChooser extends UIBase<ViewContext, Vector3> {
       this.last_mpos[1] = y
 
       this.flip = [1, 1]
+      this.beginUndoStep()
 
       if (this.modaldata) {
         this.endModal()

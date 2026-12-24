@@ -244,9 +244,13 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
 
   on_keydown(e: KeyboardEvent): void {
     if (e.code === 'Escape') {
-      this._ctx()?.view3d?.overdraw?.clear()
-      this.modalEnd(true)
+      this.on_cancel()
     }
+  }
+
+  on_cancel(): void {
+    this._ctx()?.view3d?.overdraw?.clear()
+    this.modalEnd(true)
   }
 
   private _drawRect(view3d: SelModalView3D): void {
@@ -401,9 +405,13 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       this._commit()
     } else if (e.code === 'Escape') {
-      this._ctx()?.view3d?.overdraw?.clear()
-      this.modalEnd(true)
+      this.on_cancel()
     }
+  }
+
+  on_cancel(): void {
+    this._ctx()?.view3d?.overdraw?.clear()
+    this.modalEnd(true)
   }
 
   private _commit(): void {
