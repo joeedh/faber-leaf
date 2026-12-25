@@ -170,11 +170,8 @@ C++ tree. The same cone (circle) and frustum (rect) math runs natively:
 - **Marshaling** (see [native-napi-electron.md](native-napi-electron.md)): the
   cone endpoints and the 8 rect corners cross as individual bound `float3`s
   (float3 *arrays* can't cross the WASM boundary); face/vert results come back as
-  `Vector<int>` out-params. On WASM the binding runtime constructs the int
-  vectors; the native N-API backend constructs them via `makeIntVector`
-  (`source/napi/`), recovered the same way `makeNodeVector` recovers
-  `Vector<SpatialNode*>`. Both backends read the result with
-  `getBoundVector`.
+  `Vector<int>` out-params. Both backends construct the int vectors
+  through `findVectorClass('int32')` and read the result with `getBoundVector`.
 
 `LiteMesh.castScreenRect` is also what makes a LiteMesh respond to the
 object-level box-select walk.

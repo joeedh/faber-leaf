@@ -271,9 +271,9 @@ export class WebGPUBatchExecutor {
   // WASM keeps a numeric heap `.ptr` + a numeric `buf.data` and reads the
   // linear-memory heap directly; the native (N-API) backend keeps real pointers
   // in C++, so identity comes from `objectAddress` (an opaque key) and bytes from
-  // `pointerBytes` (a copy under the V8 sandbox). Vector *members* are array-like
-  // on WASM but plain bound instances natively, so route them through
-  // `getBoundVector`.
+  // `pointerBytes` (a copy under the V8 sandbox). Vector members are array-like
+  // on both backends, while a natively constructed Vector is a bound object that
+  // `getBoundVector` turns into a view.
 
   /** Stable per-Buffer identity for the GPU-buffer cache. */
   private bufferKey(buf: Buffer): number {
@@ -471,8 +471,8 @@ export class WebGPUBatchExecutor {
     const vec = (batch as unknown as {cmdAabbs?: unknown}).cmdAabbs
     if (!vec) return null
     const bulk = (
-      this.wasm as unknown as {vectorFloatView?: (v: object) => ArrayBufferView | undefined}
-    ).vectorFloatView?.(vec as object)
+      this.wasm as unknown as {vectorFloatView?: (obj: object, member?: string) => ArrayBufferView | undefined}
+    ).vectorFloatView?.(batch as unknown as object, 'cmdAabbs')
     if (bulk instanceof Float32Array) {
       return bulk.length === srcCmdCount * 6 ? bulk : null
     }

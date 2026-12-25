@@ -80,7 +80,7 @@ setActiveLevel/activeMesh/activeTree/writeback/downRefit` plus the store-blob
 pair (`Multires_serializeStore/restoreStore`, surfaced as
 `Multires_storeBlob`/`Multires_restoreStoreBlob` on `IWasmInterface`).
 `maxLevel()`/`activeLevel()` are bound struct methods on the `Multires`
-handle. N-API wraps live in `source/napi/napi_runtime.{h,cc}`
+handle. N-API wraps live in `source/napi/napi_spatial_multires.cc`
 (`multires*` exports); slot mesh/tree cross as non-owning bound views.
 
 ## Gates

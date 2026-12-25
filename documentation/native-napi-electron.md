@@ -61,7 +61,7 @@ path adds a **second runtime implemented in C++** that reuses the existing
 | A bound object | JS wrapper holding `ptr: number` | JS class instance with `napi_wrap`'d C++ `void*` + `StructType*` |
 | Field read/write | `HEAP32[(ptr+off) >> shift]` etc. on linear memory | `*(T*)(ptr + member.offset)` in C++ |
 | Pointer in JS | a `number` (32-bit) | never — opaque wrapped object only |
-| Method call | marshal args into heap + `LSTL_Method_Invoke` | `methodInvoker` marshals args → C++, calls the descriptor's `MethodThunk` |
+| Method call | marshal args into heap + `LSTL_Method_Invoke` | litestl's `Runtime` marshals args → C++, calls the descriptor's `MethodThunk` |
 | Bulk data (vertex buffers) | `new Uint8Array(HEAPU8.buffer, ptr, len)` — true zero-copy view | one-shot **copy** into a sandbox-internal ArrayBuffer (see V8 sandbox below) |
 | Object identity key | the numeric `.ptr` | `objectAddress(obj)` — C++ address as an opaque key |
 | Tooling | Emscripten, `make.mjs build wasm` | cmake-js + raw C N-API, `make.mjs build node` |
@@ -114,129 +114,97 @@ How it differs from the plain native build (`make.mjs build native` →
 
 ---
 
-## Runtime architecture (`source/napi/`)
+## Runtime architecture
+
+The native runtime has two halves:
+
+- **litestl's binding runtime** (`sculptcore/source/litestl/binding/napi/`, CMake
+  target `binding_napi`, class `litestl::binding::napi::Runtime`) turns the
+  `litestl::binding` descriptors into JS classes. It owns construction, members,
+  methods, containers and argument checking, and it is shared by every litestl host.
+  Fix reflection behavior there, not in sculptcore.
+- **sculptcore's own exports** (`sculptcore/source/napi/`) are free functions that
+  wrap the engine's C API, bulk data reads and diagnostics.
 
 ```
-napi_entry.cc      NAPI_MODULE entry: initBindings(); new NapiRuntime(env, getBindingManager()); installExports()
-napi_runtime.h/cc  the reflection runtime (the bulk of the work)
-napi_smoke.cjs     shared smoke-test body, loaded in a hidden NW.js window by `make.mjs build node --smoke`
+napi_entry.cc             module entry: initBindings(), new Runtime(env, getBindingManager()), both installExports calls
+napi_exports.h/cc         declarations and the export table for sculptcore's own functions
+napi_introspection.cc     version, bindingCount, structNames, structInfo
+napi_vector_bridge.cc     vectorItems, vectorView, int/floatVectorAssign, pointerBytes, objectAddress
+napi_mesh_vdm.cc          mesh and VDM factories and operations
+napi_spatial_multires.cc  sculpt layers, multires, requested attributes
+napi_gpu_brush.cc         GPU brush session
+napi_debug.cc             allocator dumps, stdout redirect, crash self-test
+napi_smoke.cjs            smoke-test body, loaded in a hidden NW.js window by `make.mjs build node --smoke`
 ```
 
 At module init (`napi_entry.cc`):
 
-1. `initBindings()` — the *same* `extern "C"` call the WASM loader makes;
-   populates the global `litestl::binding` reflection registry.
-2. `getBindingManager()` returns that registry.
-3. A single `NapiRuntime` (lives for the process) installs its functions onto
-   `exports`: `version`, `bindingCount`, `structNames`, `structInfo`,
-   `construct`, and the rest of the surface below.
+1. `initBindings()`, the same `extern "C"` call the WASM loader makes, populates the
+   global `litestl::binding` registry.
+2. One `Runtime`, which lives for the process, installs litestl's exports:
+   `construct`, `constructWith`, `getFunction`, `getStatic`, `getClass`,
+   `bindingKeys`, `getMemSize` and the rest of `IBindingBackend`
+   (`litestl/binding/typescriptRuntime/backend.ts`).
+3. `sculptcore::napi::installExports` adds sculptcore's functions next to them. Each
+   callback receives the `Runtime` as its callback data and wraps engine pointers
+   with `rt->wrap(...)`.
+
+litestl builds `binding_napi` only when it finds `node_api.h` under
+`LITESTL_NODE_API_HEADERS/include`. sculptcore's root `CMakeLists.txt` copies the
+N-API headers that cmake-js downloaded into that layout, so both halves compile
+against the same NW.js headers.
 
 > **Adding a new N-API method is a 4-place change.** A method exported from
-> `source/napi/napi_runtime.{h,cc}` (`define(exports, ...)` in `installExports`)
-> is invisible to the app until it's threaded through the TS layer: (1) add it to
-> the `NativeAddon` type (`typescript/api/nativeBackend.ts`), (2) add a
-> `NativeManager` method that calls `this.addon.<name>(...)`, and (3) — easy to
-> forget — add the entry to `makeNativeInterface` in
+> `source/napi/` (declared in `napi_exports.h`, listed in `installExports` in
+> `napi_exports.cc`) is invisible to the app until it's threaded through the TS
+> layer: (1) add it to the `NativeAddon` type (`typescript/api/nativeBackend.ts`),
+> (2) add a `NativeManager` method that calls `this.addon.<name>(...)`, and (3) —
+> easy to forget — add the entry to `makeNativeInterface` in
 > `typescript/api/nativeManager.ts`, the object the app actually consumes as the
 > `IWasmInterface`. Name the manager/interface entry to match the WASM
 > `INeededWasm` member (`LSTL_*`, `Mesh_*`, …) so both backends are true
-> drop-ins.
+> drop-ins. A method registered on a bound struct needs none of this.
 
-### How a bound object works
+### Bound objects
 
-`NapiRuntime::getBoundClass(StructType*)` builds **one JS class per struct**
-the first time it's needed (`napi_define_class`), with:
+- Each struct gets one JS class, built on first use and keyed by its full name, with
+  an accessor per member and a function per method.
+- `napi_wrap` attaches a `Wrapped {ptr, st, owning, ...}` to the instance. The
+  `void*` is never exposed to JS.
+- An embedded struct member reads as a non-owning wrapper at the inner address. A null
+  pointer reads as `undefined`, and `int64` is a BigInt.
+- `[Symbol.dispose]()` destroys an owning instance immediately and can be called
+  twice. It does nothing on a non-owning wrapper. The GC finalizer covers owning
+  instances that were not disposed.
 
-- an **accessor on the prototype** per `StructMember` (get/set), and
-- a **method on the prototype** per `Method`.
+### Vectors and arrays
 
-A bound object is an instance of that class. `napi_wrap` attaches a `Wrapped {
-void* ptr; const _StructBase* st; bool owning; }`. **The `void*` is never
-exposed to JS.**
+- A Vector or fixed-size array member (`gpu.buffers`, `float3.vec`) reads as a live
+  array-like view with `length`, index get/set and an iterator. Writes go straight to
+  C++ memory.
+- Every read of such a member builds a new view, so read it once and keep it in a
+  local in hot loops.
+- A method that returns a Vector by value returns a plain JS array.
+- A Vector made by `construct` is a bound object, usable as an out-param.
+  `NativeManager.getBoundVector` turns it into a view through `vectorItems`.
+- An array or view passed where a method takes a Vector is copied in, so the method's
+  writes are lost. Pass a constructed Vector to receive results.
+- `NativeManager.findVectorClass(elem)` finds the Vector by its registered name
+  (`litestl::util::Vector<ELEM,4>`) and returns `undefined` when it isn't registered.
+  Register the instantiation in C++ to make a new element type available.
 
-The class cache is keyed by `buildFullName()`, not the bare struct name —
-every `Vector<T,N>` specialization shares the bare name
-`litestl::util::Vector`, so a bare-name cache would collide.
+### Argument checks
 
-### Member get/set
-
-`memberGetter` / `memberSetter` compute `ptr + member.offset` and switch on the
-member's binding type:
-
-- Number subtypes → JS number; `Int64` → BigInt; `bool`; `Enum` → int.
-- embedded `Struct` → a **non-owning** wrapper at the inner address.
-- `Pointer`/`Reference` → dereference and recurse (null → `undefined`).
-- pointer-member **set** and enum **set** are supported (e.g.
-  `exec.meshLog = meshLog`).
-- `litestl::util::string` is a member-less `Struct("litestl::util::String")`;
-  `getBoundPointer` special-cases it and reads `data_` (a null-terminated
-  `char*` at offset 0) as a JS string. (Needed because the WebGPU executor
-  matches GPU buffers to shader slots by `buf.name`.)
-
-### Methods
-
-`methodInvoker` marshals JS args → C++ via `marshalArg` (Number/Enum/Boolean →
-a typed slot; Pointer → `void*` slot; Reference / by-value Struct → the bound
-object's address), calls the descriptor's `MethodThunk(self, args, ret)`, then
-marshals the return (void → `undefined`; value/pointer via `getBoundPointer`;
-by-value struct → an owning wrapper).
-
-### Construction & lifetime
-
-- `construct(name)` — a struct's 0-arg constructor thunk; owning wrapper. Its
-  finalizer runs the `destructorThunk` and frees the storage.
-- `constructWith(structName, ctorName, ...args)` — a named, parameterized
-  constructor with bound-object pointer args (e.g.
-  `CommandExecutor "main"(SpatialTree*, Brush*)`).
-- `makeNodeVector()` — a fresh owning, empty `Vector<SpatialNode*>` (the
-  `filterNodes` out-param / `execBrush` nodes arg). That specialization can't be
-  looked up by element type, so the addon **recovers it from
-  `SpatialTree::leaves()`'s return descriptor**.
-- `makeIntVector()` / `makeFloatVector()` — fresh owning, empty `Vector<int>` /
-  `Vector<float>` (the screen-pick faces/verts, `boundaryGraphStats` and
-  `edgePathCoords` out-params), recovered the same way from
-  `SpatialTree::castScreenCircle`'s / `Mesh::edgePathCoords`'s param
-  descriptors (no method returns either by value). The TS shim
-  (`nativeManager.findVectorClass`) maps element names `int`/`int32` and
-  `float`/`float32` to these; **anything else falls through to
-  `makeNodeVector`** — add a factory before requesting a new element type, or
-  element reads silently come back as opaque handles.
-
-Owned-object destruction goes through napi finalizers and must match the WASM
-`[Symbol.dispose]` path so it doesn't trip litestl's leak-tracking allocator.
-Every bound class also carries a `[Symbol.dispose]()` method on its prototype —
-the deterministic counterpart of the GC finalizer, mirroring the WASM
-bound-class dispose (`manager.destroyInstance` → `destructorThunk` + free). It
-destructs + frees an **owning** instance immediately, then nulls the wrapper's
-`ptr`/`owning` so a later member access or the finalizer can't double-free; it's
-a no-op on non-owning wrappers (engine-owned objects, embedded-struct/member
-views), which must be released by their owner. This makes `using` /
-`obj[Symbol.dispose]()` behave the same across both backends.
-
-### Fixed-size inline arrays (`float3.vec`)
-
-`float2/3.vec` (a `BindingType::Array`) is wrapped as a real
-`napi_define_class` **instance** — one cached class per (element-descriptor,
-length), with index accessors `0..length` and a constant `length` on the
-**prototype**, plus a per-instance base pointer held in the `napi_wrap`'d
-`ArrayInstData`. Each access indexes `base + i*elemSize` straight into C++
-memory — **no ArrayBuffer**, so writes survive the V8 sandbox.
-
-> Why a class instance and not a plain object with `napi_define_properties`
-> accessors: the plain-object form had a value-lifetime bug where element[0]
-> read back a denormal double (a pointer reinterpreted as a double) under this
-> clang/V8 toolchain. Building it like the struct-member accessors (which never
-> broke) fixed it. This is the same class of fragility that ruled out
-> node-addon-api.
+litestl throws a `TypeError` for a wrong argument count, a non-number where a number is
+expected, or a bound object of the wrong struct. A null pointer argument is `undefined`
+or `null`. The number `0` is rejected.
 
 ### Native factory free-functions
 
-The WASM build gets these via Embind glue; the native addon exports them
-directly (they call the engine's `extern "C"` functions and wrap the returned
-pointers):
-
-`meshCreateCube`, `meshBuildSpatialTree`, `spatialTreeFree`, `meshFree`,
-plus `vectorLength`, `vectorGet`, `vectorView`, `pointerBytes`, `objectAddress`.
+The WASM build gets these via Embind glue. The native addon exports them directly;
+they call the engine's `extern "C"` functions and wrap the returned pointers. Examples
+are `meshCreateCube`, `meshBuildSpatialTree`, `spatialTreeFree` and `meshFree`.
 
 ---
 
@@ -291,8 +259,8 @@ first load.
   `findVectorClass(...).findDefaultConstructor` shims — the native backend has
   no rich `Constructor`/`StructType` objects, so these shims just carry the
   names the addon needs).
-- `getBoundVector` → a `NativeBoundVector` `Proxy` exposing `.length`, numeric
-  index (`vectorGet`), and an iterator.
+- `getBoundVector` → the addon's live view of a constructed Vector (`vectorItems`).
+  Vector members and returned Vectors are array-like already and pass through.
 - `Mesh_createCube` / `Mesh_buildSpatialTree` / `SpatialTree_free` /
   `Mesh_free`.
 - `float2`/`float3` rings (reusing the Array-member support), mirroring

@@ -116,7 +116,8 @@ is why that glue chunk must keep a stable, unhashed name (see esbuild note in
 
 **Native path:** `require()` is synchronous — no async module load. At addon init
 `source/napi/napi_entry.cc` (`Init`) calls the *same* `initBindings()`,
-constructs one process-lifetime `NapiRuntime`, and `installExports(exports)`.
+constructs one process-lifetime `litestl::binding::napi::Runtime`, and installs
+litestl's exports followed by sculptcore's own (`source/napi/napi_exports.cc`).
 `loadWasm` then just assembles `makeNativeInterface`.
 
 **Loader plumbing in `scripts/`:** `getWasmImmediate()` is consumed directly in
@@ -163,41 +164,24 @@ boundary-graph stats, etc. The inbound direction (JS array → C++ Vector) is
 `setBoundIntVector` / the `IntVector_assign` export (`wasm.ts:602`,
 `nativeManager.ts:123`) — this backs `MeshLog.selectIndices`.
 
-**Reflection runtime — `sculptcore/source/napi/napi_runtime.{h,cc}`.** The C++
-port of the WASM-side TS runtime; it reads `litestl::binding` descriptors and
-dereferences real `void*`s. Key machinery:
+**Reflection runtime — `sculptcore/source/litestl/binding/napi/`.** litestl's
+`Runtime` is the C++ counterpart of the WASM-side TS runtime. It reads
+`litestl::binding` descriptors and dereferences real `void*`s. sculptcore's own
+exports sit on top of it in `sculptcore/source/napi/`. Key points:
 
-- `NapiRuntime` (`.h:30`) holds the `napi_env`, `BindingManager*`, and two caches:
-  `classRefs_` (one JS class per struct, keyed by `buildFullName()` so
-  `Vector<T,N>` specializations don't collide) and `arrayClassRefs_` (one class
-  per (element, length) for inline fixed arrays like `float3.vec`).
-- A **bound object** = an instance of `getBoundClass(st)` with a prototype
-  accessor per `StructMember` and a method per `Method`. `napi_wrap` attaches
-  `struct Wrapped { void* ptr; const _StructBase* st; bool owning; }` — the
-  `void*` is never exposed.
-- **Member get/set** computes `ptr + member.offset` and switches on binding type
-  (Number→number, Int64→BigInt, Pointer/Reference→dereference+recurse, embedded
-  Struct→non-owning wrapper).
-- **Methods** — `methodInvoker` marshals JS args (`marshalArg`: Number/Enum/Bool
-  →typed slot; Pointer→`void*`; Reference/by-value struct→the bound object's
-  address), calls the descriptor's `MethodThunk`, marshals the return.
-- **Construction/lifetime:** `construct(name)` = 0-arg owning ctor;
-  `constructWith(structName, ctorName, ...args)` = named parameterized ctor (e.g.
-  `CommandExecutor "main"(SpatialTree*, Brush*)`); `makeNodeVector` /
-  `makeIntVector` / `makeFloatVector` mint the three empty-Vector out-param
-  specializations (recovered from a method's return/param descriptor because they
-  can't be looked up by element type). Owning instances carry a GC finalizer and
-  a deterministic `[Symbol.dispose]`.
-- **Fixed inline arrays** (`float3.vec`) are wrapped as a real
-  `napi_define_class` instance indexing `base + i*elemSize` straight into C++
-  memory — no ArrayBuffer, so writes survive the V8 sandbox.
+- A **bound object** is an instance of a per-struct JS class with an accessor per
+  member and a function per method. The `void*` is never exposed.
+- **Construction/lifetime:** `construct(name)` runs the 0-arg constructor and
+  `constructWith(structName, ctorName, ...args)` a named one (e.g.
+  `CommandExecutor "main"(SpatialTree*, Brush*)`). Owning instances carry a GC
+  finalizer and a deterministic `[Symbol.dispose]`.
+- **Vectors and fixed arrays** (`float3.vec`) read as live array-like views over C++
+  memory, so writes survive the V8 sandbox.
+- **Arguments are checked**: a wrong count or type throws a `TypeError`.
 - **V8 sandbox caveat:** `vectorView` / `pointerBytes` cannot return zero-copy
   external ArrayBuffers under NW.js — they fall back to a one-shot **copy**. Hence
   the bulk-data seam (`bufferBytes` / `bufferKey` / `objectAddress`) and the rule
   "never throw on the bulk-data seam."
-
-`litestl::util::String` is special-cased (reads `char*` at offset 0) so `buf.name`
-works for GPU-buffer↔shader-slot matching.
 
 ---
 
@@ -369,9 +353,9 @@ Net landing spots: `build/sculptcore-browser.{js,wasm}` (browser),
 To surface a new native method, thread it through four layers (documented in
 `native-napi-electron.md`):
 
-1. **C++ export** — implement the static callback in
-   `sculptcore/source/napi/napi_runtime.{h,cc}` and register it in
-   `installExports` via `define(exports, "<name>", &NapiRuntime::<Cb>)`.
+1. **C++ export** — implement the callback in `sculptcore/source/napi/`, declare it in
+   `napi_exports.h`, and register it in `installExports` (`napi_exports.cc`) via
+   `define("<name>", <Cb>)`.
 2. **`NativeAddon` type** — add the signature to the `NativeAddon` interface in
    `sculptcore/typescript/api/nativeBackend.ts` (typed view of the raw addon).
 3. **`NativeManager` method** — add a method on `NativeManager`
@@ -392,7 +376,7 @@ true drop-ins. (On the WASM side the equivalent is added to
 | Concern | Files |
 |---|---|
 | Interface seam / backend select | `sculptcore/typescript/api/wasm.ts`, `nativeBackend.ts`, `nativeManager.ts` |
-| C++ N-API runtime | `sculptcore/source/napi/napi_runtime.{h,cc}`, `napi_entry.cc`, `napi_smoke.cjs` |
+| C++ N-API runtime | `sculptcore/source/litestl/binding/napi/`; `sculptcore/source/napi/` (`napi_entry.cc`, `napi_exports.{h,cc}`, `napi_smoke.cjs`) |
 | Data model | `scripts/lite-mesh/litemesh.ts` |
 | Brush bridge | `scripts/editors/view3d/tools/sculptcore_bindings.ts`, `sculptcore_ops.ts`, `sculptcore.ts`; `sculptcore/typescript/sculptcore/brush/CommandExecutor.ts` |
 | Build | `sculptcore/make.mjs`, `tools/esbuilder.js` |

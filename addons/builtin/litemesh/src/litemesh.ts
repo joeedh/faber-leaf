@@ -2639,8 +2639,7 @@ export class LiteMesh extends SceneObjectData {
   /* ----- Viewport area picking (overrides SceneObjectData defaults) -----
    * Backed by the sculptcore SpatialTree's cone (circle) / frustum (rect)
    * queries. Backend-agnostic: ray endpoints and rect corners are marshaled as
-   * bound float3s, and the face/vert index out-params as bound Vector<int>s
-   * (WASM via the binding runtime; native via the N-API makeIntVector helper).
+   * bound float3s, and the face/vert index out-params as bound Vector<int>s.
    * Elements are mesh face/vertex indices, so `ScreenPickResult.elements` holds
    * numbers (consistent with the `unknown[]` contract). */
 

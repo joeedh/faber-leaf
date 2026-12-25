@@ -1,7 +1,7 @@
 /**
  * Native-side stdout smoke test.
  *
- * The native N-API addon exposes `testPrint(msg)` (source/napi/napi_runtime.cc),
+ * The native N-API addon exposes `testPrint(msg)` (source/napi/napi_debug.cc),
  * which writes straight to the C `stdout` stream from C++. In a headless NW.js
  * launch the renderer (where the addon loads) starts with fd 0/1/2 closed
  * (EBADF), so a bare `printf` is written to a dead fd and lost — the launched

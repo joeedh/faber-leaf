@@ -227,11 +227,13 @@ auto-fill that node-graph ToolOps depend on), see
 
 sculptcore runs from the TS app through two interchangeable backends behind one
 `IWasmInterface` (`sculptcore/typescript/api/wasm.ts`): **WASM** (browser) and
-**native N-API** (NW.js; C++ reflection runtime in `sculptcore/source/napi/`).
+**native N-API** (NW.js; litestl's binding runtime in
+`sculptcore/source/litestl/binding/napi/`, plus sculptcore's own exports in
+`sculptcore/source/napi/`).
 The native path is opt-in (`--backend native`), pointers never cross to JS as
 numbers, and there are no zero-copy bulk reads. Build with
 `node sculptcore/make.mjs build node [--smoke]`. **Adding a new N-API method is a
-4-place change** (`napi_runtime.{h,cc}` → `NativeAddon` type → `NativeManager`
+4-place change** (`napi_exports.{h,cc}` → `NativeAddon` type → `NativeManager`
 method → `makeNativeInterface`). See
 [documentation/native-napi-electron.md](documentation/native-napi-electron.md)
 (model + backend seam), [documentation/plans/native-electron.md](documentation/plans/native-electron.md)
@@ -241,7 +243,7 @@ method → `makeNativeInterface`). See
 ## Crash reporting (Crashpad)
 
 Native sculptcore (`.node`) C++ crashes are captured as Crashpad minidumps and
-symbolicated offline (function + `napi_runtime.cc:line`) via the toolkit
+symbolicated offline (function + `source/napi/*.cc:line`) via the toolkit
 `sculptcore/crash/dump.mjs`. Crashpad is on by default in NW.js; dumps land under
 the per-worktree `--user-data-dir` the launcher prints on startup (export
 `SC_CRASHDUMP_DIR=<that path>` for the toolkit). Self-test flag is

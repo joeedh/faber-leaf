@@ -797,7 +797,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
           wasm.float3(dabCenter),
           wasm.float3(dabNormal),
           filterRadius,
-          params ?? (0 as never),
+          params,
           dtEnabled ? this.dabSeed++ : 0
         )
         mesh.regenBounds()
@@ -1212,7 +1212,7 @@ export function runSculptcoreStroke(opts: {
           wasm.float3(new Vector3(dabCenter)),
           wasm.float3(new Vector3(img.normal)),
           filterRadius,
-          params ?? (0 as never),
+          params,
           dabIdx + 1
         )
         prog[Symbol.dispose]()
