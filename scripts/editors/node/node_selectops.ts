@@ -122,7 +122,7 @@ export class NodeSelectOneOp extends NodeSelectOpBase<{nodeId: IntProperty; mode
       toolpath: 'node.selectone',
       inputs: {
         nodeId: new IntProperty(),
-        mode  : new EnumProperty('UNIQUE', SelOneToolModes),
+        mode  : new EnumProperty('UNIQUE', {enum: SelOneToolModes}),
       },
     }
   }
@@ -183,7 +183,7 @@ export class NodeToggleSelectAll extends NodeSelectOpBase<{mode: EnumProperty}> 
     return {
       toolpath: 'node.toggle_select_all',
       inputs: {
-        mode: new EnumProperty('AUTO', SelToolModes),
+        mode: new EnumProperty('AUTO', {enum: SelToolModes}),
       },
     }
   }

@@ -1,13 +1,12 @@
-import {PropTypes} from '../path.ux/scripts/pathux.js'
 import * as mathl from '../mathl/index'
 import {TextureShader} from './texture_base'
 
 const proptypemap = {
-  [PropTypes.INT]  : 'int',
-  [PropTypes.FLOAT]: 'float',
-  [PropTypes.VEC3] : 'vec3',
-  [PropTypes.VEC2] : 'vec2',
-  [PropTypes.VEC4] : 'vec4',
+  int  : 'int',
+  float: 'float',
+  vec3 : 'vec3',
+  vec2 : 'vec2',
+  vec4 : 'vec4',
 } as const
 
 export const compileCache = new Map<string, mathl.CompiledJS>()

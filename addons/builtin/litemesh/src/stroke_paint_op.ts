@@ -68,7 +68,7 @@ export abstract class StrokeDriverOp<
       inputs: {
         brush       : new BrushProperty(),
         samples     : new PaintSampleProperty(),
-        symmetryAxes: new FlagProperty(undefined, {X: 1, Y: 2, Z: 4}),
+        symmetryAxes: new FlagProperty(undefined, {enum: {X: 1, Y: 2, Z: 4}}),
         falloff     : new Curve1DProperty(),
         rendermat   : new Mat4Property(),
         viewportSize: new Vec2Property(),

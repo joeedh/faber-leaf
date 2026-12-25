@@ -137,7 +137,7 @@ export class SelectAllLeafMeshOp extends LeafMeshSelectOpBase<{mode: EnumPropert
       uiname  : 'Select All',
       icon    : Icons.TOGGLE_SEL_ALL,
       inputs: {
-        mode: new EnumProperty(2, {ALL: 0, NONE: 1, AUTO: 2}),
+        mode: new EnumProperty(2, {enum: {ALL: 0, NONE: 1, AUTO: 2}}),
       },
     }
   }
@@ -186,7 +186,7 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
       icon    : Icons.SELECT_BOX,
       is_modal: true,
       inputs: {
-        mode: new EnumProperty(SelToolModes.ADD, SelToolModes).private(),
+        mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
         x1  : new FloatProperty(0).private(),
         y1  : new FloatProperty(0).private(),
         x2  : new FloatProperty(0).private(),
@@ -313,8 +313,8 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
       icon    : Icons.CIRCLE_SEL,
       is_modal: true,
       inputs: {
-        radius: new FloatProperty(25).setRange(1, 500).noUnits().saveLastValue(),
-        mode  : new EnumProperty(SelToolModes.ADD, SelToolModes).private(),
+        radius: new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
+        mode  : new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
       },
     }
   }
@@ -588,8 +588,8 @@ export class SelectSimilarLeafMeshOp extends LeafMeshSelectOpBase<{
       toolpath: 'leafmesh.select_similar',
       uiname  : 'Select Similar',
       inputs: {
-        criterion: new EnumProperty(0, SIMILAR_CRITERIA),
-        threshold: new FloatProperty(0.01).setRange(0, 1).noUnits().saveLastValue(),
+        criterion: new EnumProperty(0, {enum: SIMILAR_CRITERIA}),
+        threshold: new FloatProperty(0.01, {range: [0, 1], base: 'none', display: 'none'}).saveLastValue(),
       },
     }
   }

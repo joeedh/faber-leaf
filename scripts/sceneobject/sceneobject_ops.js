@@ -138,7 +138,7 @@ export class ApplyTransformOp extends ToolOp {
       uiname  : 'Apply Tranform',
       toolpath: 'object.apply_transform',
       inputs: {
-        mode: new FlagProperty(ApplyTransFlags.ALL, ApplyTransFlags),
+        mode: new FlagProperty(ApplyTransFlags.ALL, {enum: ApplyTransFlags}),
       },
     }
   }

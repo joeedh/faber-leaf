@@ -80,7 +80,7 @@ export class ObjectSelectOneOp extends ObjectSelectOpBase {
       toolpath: 'object.selectone',
       icon    : -1,
       inputs: {
-        mode     : new EnumProperty('UNIQUE', SelOneToolModes),
+        mode     : new EnumProperty('UNIQUE', {enum: SelOneToolModes}),
         objectId : new IntProperty(-1).private(),
         setActive: new BoolProperty(true),
       },
@@ -149,7 +149,7 @@ export class ObjectToggleSelectOp extends ObjectSelectOpBase {
       toolpath: 'object.toggle_select_all',
       icon    : -1,
       inputs: ToolOp.inherit({
-        mode: new EnumProperty('AUTO', SelToolModes),
+        mode: new EnumProperty('AUTO', {enum: SelToolModes}),
       }),
     }
   }
@@ -202,8 +202,8 @@ export class ObjectBoxSelectOp extends ObjectSelectOpBase {
       icon    : -1,
       is_modal: true,
       inputs: ToolOp.inherit({
-        mode     : new EnumProperty('ADD', SelToolModes),
-        objectIds: new ListProperty(IntProperty).private(),
+        mode     : new EnumProperty('ADD', {enum: SelToolModes}),
+        objectIds: new ListProperty(new IntProperty()).private(),
       }),
     }
   }

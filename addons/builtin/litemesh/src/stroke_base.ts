@@ -21,9 +21,8 @@ import {
   EnumProperty,
   FloatProperty,
   Matrix4,
-  PropFlags,
   ToolOp,
-  ToolProperty,
+  ToolPropertyBase,
   Vector2,
   Vector3,
   Vector4,
@@ -381,14 +380,9 @@ export const SymAxisMap: Vector3[][] = [
   ], //x+y+z
 ].map((v) => v.map((n) => new Vector3(n)))
 
-// eslint-disable-next-line prefer-const -- assigned once below, after BrushProperty is declared (forward reference)
-export let BRUSH_PROP_TYPE: any
+export class BrushProperty extends ToolPropertyBase<SculptBrush, 'faber.brush'> {
+  static readonly type = 'faber.brush'
 
-export const BrushPropTypes = {
-  BRUSH: 100,
-}
-
-export class BrushProperty extends ToolProperty<SculptBrush, (typeof BrushPropTypes)['BRUSH']> {
   static STRUCT = nstructjs.inlineRegister(
     this,
     `
@@ -403,7 +397,7 @@ BrushProperty {
   _texture: any
 
   constructor(value?: any) {
-    super(BRUSH_PROP_TYPE)
+    super()
 
     this.brush = new SculptBrush()
     this._texture = new ProceduralTex()
@@ -451,12 +445,9 @@ BrushProperty {
   }
 }
 
-BRUSH_PROP_TYPE = ToolProperty.register(BrushProperty)
+export class PaintSampleProperty extends ToolPropertyBase<PaintSample[] | Iterable<PaintSample>, 'faber.paintSamples'> {
+  static readonly type = 'faber.paintSamples'
 
-// eslint-disable-next-line prefer-const -- assigned once below, after PaintSampleProperty is declared (forward reference)
-export let PAINT_SAMPLE_TYPE: any
-
-export class PaintSampleProperty extends ToolProperty<PaintSample[] | Iterable<PaintSample>> {
   static STRUCT = nstructjs.inlineRegister(
     this,
     `
@@ -468,9 +459,8 @@ PaintSampleProperty {
   data: PaintSample[]
 
   constructor() {
-    super(PAINT_SAMPLE_TYPE)
+    super({noDefault: true})
     this.data = []
-    this.flag |= PropFlags.NO_DEFAULT
   }
 
   calcMemSize(): number {
@@ -519,8 +509,6 @@ PaintSampleProperty {
     return this.data[Symbol.iterator]()
   }
 }
-
-PAINT_SAMPLE_TYPE = ToolProperty.register(PaintSampleProperty)
 
 export abstract class PaintToolModeBase extends ToolMode {
   static STRUCT = nstructjs.inlineRegister(
@@ -977,8 +965,10 @@ export class SetBrushRadiusMode extends ToolOp<
       toolpath: 'brush.set_radius_mode',
       inputs: {
         mode: new EnumProperty(BrushRadiusModes.SCREEN, {
-          SCREEN: BrushRadiusModes.SCREEN,
-          WORLD : BrushRadiusModes.WORLD,
+          enum: {
+            SCREEN: BrushRadiusModes.SCREEN,
+            WORLD : BrushRadiusModes.WORLD,
+          },
         }),
         brush: new DataRefProperty(SculptBrush),
       },

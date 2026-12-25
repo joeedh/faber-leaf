@@ -119,7 +119,7 @@ describe('normalizeSelMask', () => {
 describe('keymap selmask= arguments', () => {
   // `view3d.translate(selmask=...)` — the numeric form has to keep parsing
   // because user keymaps and out-of-tree addons use it.
-  const prop = () => new FlagProperty('GEOM', SelMask)
+  const prop = () => new FlagProperty('GEOM', {enum: SelMask})
 
   test('the numeric and name forms parse to the same mask', () => {
     expect(prop().parseArg(17)).toBe(17)

@@ -166,7 +166,7 @@ export class TransDataType {
       def.add(tdef.name)
     }
 
-    return new StringSetProperty(default_value, def)
+    return new StringSetProperty(default_value, {values: def})
   }
 
   /** `undefined` when nothing is registered under that name — a saved tool

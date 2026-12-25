@@ -152,7 +152,7 @@ export class SelectAllLiteMeshOp extends LiteMeshSelectOpBase<{mode: EnumPropert
       icon    : Icons.TOGGLE_SEL_ALL,
       inputs: {
         // ALL select everything, NONE clear, AUTO toggle by current count.
-        mode: new EnumProperty(2, {ALL: 0, NONE: 1, AUTO: 2}),
+        mode: new EnumProperty(2, {enum: {ALL: 0, NONE: 1, AUTO: 2}}),
       },
     }
   }
@@ -201,7 +201,7 @@ export class SelectBoxLiteMeshOp extends LiteMeshSelectOpBase<{mode: EnumPropert
       icon    : Icons.SELECT_BOX,
       is_modal: true,
       inputs: {
-        mode: new EnumProperty(SelToolModes.ADD, SelToolModes).private(),
+        mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
       },
     }
   }
@@ -315,8 +315,8 @@ export class SelectCircleLiteMeshOp extends LiteMeshSelectOpBase<{radius: FloatP
       icon    : Icons.CIRCLE_SEL,
       is_modal: true,
       inputs: {
-        radius: new FloatProperty(25).setRange(1, 500).noUnits().saveLastValue(),
-        mode  : new EnumProperty(SelToolModes.ADD, SelToolModes).private(),
+        radius: new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
+        mode  : new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
       },
     }
   }
@@ -783,10 +783,10 @@ export class SelectSimilarLiteMeshOp extends LiteMeshSelectOpBase<{
       uiname  : 'Select Similar',
       icon    : Icons.SELECT_INVERSE,
       inputs: {
-        type     : new EnumProperty(SimilarCriteria.FACE_MATERIAL, SimilarCriteria),
+        type     : new EnumProperty(SimilarCriteria.FACE_MATERIAL, {enum: SimilarCriteria}),
         // Fraction for AREA/LENGTH, radians for NORMAL/DIRECTION/DIHEDRAL/COPLANAR,
         // ignored for the exact-match integer criteria.
-        threshold: new FloatProperty(0.1).noUnits().setRange(0, Math.PI).setStep(0.05),
+        threshold: new FloatProperty(0.1, {base: 'none', display: 'none', range: [0, Math.PI], step: 0.05}),
         extend   : new BoolProperty(true),
       },
     }
@@ -869,7 +869,7 @@ export class SelectLoopLiteMeshOp extends LiteMeshSelectOpBase<{
       uiname  : 'Select Loop',
       icon    : Icons.SELECT_PATH,
       inputs: {
-        mode: new EnumProperty(SelToolModes.ADD, SelToolModes).private(),
+        mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
         x   : new FloatProperty(0).private(),
         y   : new FloatProperty(0).private(),
         ring: new BoolProperty(false).private(),
@@ -921,7 +921,7 @@ export class SelectPathLiteMeshOp extends LiteMeshSelectOpBase<{mode: EnumProper
       icon    : Icons.SELECT_PATH,
       is_modal: true,
       inputs: {
-        mode: new EnumProperty(SelToolModes.ADD, SelToolModes).private(),
+        mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
       },
     }
   }
@@ -1251,7 +1251,7 @@ export class LiteMeshSubdivideOp extends LiteMeshTopoOpBase<{numCuts: IntPropert
       uiname  : 'Subdivide',
       icon    : Icons.SUBDIVIDE,
       inputs: {
-        numCuts: new IntProperty(1).setRange(1, 32).noUnits().saveLastValue(),
+        numCuts: new IntProperty(1, {range: [1, 32], base: 'none', display: 'none'}).saveLastValue(),
       },
     }
   }

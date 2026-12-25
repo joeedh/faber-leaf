@@ -203,7 +203,7 @@ export class ToggleSelectAllUVsOp extends UVFlagOpBase<{mode: EnumProperty}> {
       uiname  : 'Toggle Select All (UV)',
       toolpath: 'uveditor.toggle_select_all',
       inputs: ToolOp.inherit({
-        mode: new EnumProperty(SelToolModes.AUTO, SelToolModes),
+        mode: new EnumProperty(SelToolModes.AUTO, {enum: SelToolModes}),
       }),
     }
   }
@@ -236,8 +236,8 @@ export class SelectOneUVOp extends UVFlagOpBase<{elements: ListProperty<IntPrope
       uiname  : 'Select UV',
       toolpath: 'uveditor.select_one',
       inputs: ToolOp.inherit({
-        elements: new ListProperty(IntProperty),
-        mode    : new EnumProperty(SelOneToolModes.UNIQUE, SelOneToolModes),
+        elements: new ListProperty(new IntProperty()),
+        mode    : new EnumProperty(SelOneToolModes.UNIQUE, {enum: SelOneToolModes}),
       }),
     }
   }
@@ -287,7 +287,7 @@ export class SelectLinkedPickUVOp extends UVFlagOpBase<{
       is_modal: true,
       inputs: ToolOp.inherit({
         element      : new IntProperty(-1),
-        mode         : new EnumProperty(SelToolModes.ADD, SelToolModes),
+        mode         : new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}),
         immediateMode: new BoolProperty(false),
       }),
     }
@@ -373,7 +373,7 @@ export abstract class UVFlagWriteOpBase extends UVFlagOpBase<{flag: FlagProperty
   static tooldef(): ToolDef {
     return {
       inputs: ToolOp.inherit({
-        flag: new FlagProperty(UV_PIN, UVFlagEnum),
+        flag: new FlagProperty(UV_PIN, {enum: UVFlagEnum}),
       }),
     }
   }
@@ -477,7 +477,7 @@ export abstract class UVTransformOpBase<Inputs extends PropertySlots = {}> exten
       is_modal: true,
       inputs: ToolOp.inherit({
         propEnabled   : new BoolProperty(false),
-        propRadius    : new FloatProperty(0.1).setRange(0.001, 10).noUnits(),
+        propRadius    : new FloatProperty(0.1, {range: [0.001, 10], base: 'none', display: 'none'}),
         propIslandOnly: new BoolProperty(false),
       }),
     }
@@ -912,8 +912,8 @@ export class UVUnwrapOp extends UVLayoutOpBase<{
       inputs: ToolOp.inherit({
         preserveIslands    : new BoolProperty(false).saveLastValue(),
         selectedIslandsOnly: new BoolProperty(false).saveLastValue(),
-        steps              : new IntProperty(25).setRange(1, 500).saveLastValue(),
-        solverWeight       : new FloatProperty(0.4).setRange(0, 1).noUnits().saveLastValue(),
+        steps              : new IntProperty(25, {range: [1, 500]}).saveLastValue(),
+        solverWeight       : new FloatProperty(0.4, {range: [0, 1], base: 'none', display: 'none'}).saveLastValue(),
         showBins           : new BoolProperty(false).saveLastValue(),
         seed               : new IntProperty(0),
       }),
@@ -965,11 +965,11 @@ export class UVRelaxOp extends UVLayoutOpBase<{
       uiname  : 'Relax UVs',
       toolpath: 'uveditor.relax',
       inputs: ToolOp.inherit({
-        steps         : new IntProperty(1).setRange(1, 55).saveLastValue(),
-        boundaryWeight: new FloatProperty(400).setRange(1, 10000).noUnits().saveLastValue(),
+        steps         : new IntProperty(1, {range: [1, 55]}).saveLastValue(),
+        boundaryWeight: new FloatProperty(400, {range: [1, 10000], base: 'none', display: 'none'}).saveLastValue(),
         selectedOnly  : new BoolProperty(false).saveLastValue(),
         doSolve       : new BoolProperty(true).saveLastValue(),
-        solverWeight  : new FloatProperty(0.4).setRange(0, 1).noUnits().saveLastValue(),
+        solverWeight  : new FloatProperty(0.4, {range: [0, 1], base: 'none', display: 'none'}).saveLastValue(),
       }),
     }
   }
@@ -1064,7 +1064,7 @@ export class UVRandomizeOp extends UVLayoutOpBase<{
       uiname  : 'Randomize UVs',
       toolpath: 'uveditor.randomize_uvs',
       inputs: ToolOp.inherit({
-        scale       : new FloatProperty(0.1).setRange(0, 10).noUnits().saveLastValue(),
+        scale       : new FloatProperty(0.1, {range: [0, 10], base: 'none', display: 'none'}).saveLastValue(),
         selectedOnly: new BoolProperty(false).saveLastValue(),
         seed        : new IntProperty(0),
       }),

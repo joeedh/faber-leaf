@@ -16,6 +16,7 @@ import {
   saveUIData,
   loadUIData,
   PackFlags,
+  ToolPropertyBase,
 } from '../../path.ux/scripts/pathux.js'
 
 export class DataPathBrowser extends Editor {
@@ -143,7 +144,7 @@ editors.DataPathBrowser {
 
           makeDataListPanel(dpath, path2, con)
         } else if (dpath.type === DataTypes.STRUCT) {
-          let panel = con.panel(ToolProperty.makeUIName(dpath.apiname))
+          let panel = con.panel(ToolPropertyBase.makeUIName(dpath.apiname))
 
           panel.panelFrame.overrideDefault('padding-bottom', 0.0)
           panel.panelFrame.overrideDefault('padding-top', 0.0)
@@ -159,7 +160,7 @@ editors.DataPathBrowser {
           //console.log("PATH", path, path2);
           con.prop(path2, PackFlags.FORCE_PROP_LABELS | PackFlags.PUT_FLAG_CHECKS_IN_COLUMNS)
         } else if (dpath.type === DataTypes.DYNAMIC_STRUCT) {
-          let panel = con.panel(ToolProperty.makeUIName(dpath.apiname))
+          let panel = con.panel(ToolPropertyBase.makeUIName(dpath.apiname))
 
           panel.panelFrame.overrideDefault('padding-bottom', 0.0)
           panel.panelFrame.overrideDefault('padding-top', 0.0)

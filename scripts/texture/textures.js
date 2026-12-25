@@ -41,7 +41,7 @@ float fsample(vec3 co, vec3 no, float time, vec4 colorOut) {
         scale: new FloatProperty(),
       },
       params: {
-        type  : new EnumProperty(undefined, WorleyTypes),
+        type  : new EnumProperty(undefined, {enum: WorleyTypes}),
         levels: new IntProperty(),
       },
     }

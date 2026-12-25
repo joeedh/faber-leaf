@@ -1,4 +1,4 @@
-import {DataAPI, DataStruct, nstructjs, ToolProperty} from '../path.ux/pathux.js'
+import {DataAPI, DataStruct, nstructjs, ToolPropertyBase} from '../path.ux/pathux.js'
 import {Vector2, Vector3, Vector4, Matrix4, Quat} from '../path.ux/scripts/pathux.js'
 import {Container} from '../path.ux/scripts/core/ui.js'
 import {StructReader} from '../path.ux/scripts/util/nstructjs.js'
@@ -7,7 +7,7 @@ export const Textures: ITextureShaderConstructor[] = []
 export const TextureShaders: {[k: string]: ITextureShaderConstructor} = {}
 export type TexPropTypeBase = number | Vector2 | Vector3 | Vector4 | Matrix4 | string | Quat
 export type TexPropType = TexPropTypeBase | TexPropTypeBase[]
-export type TexProperty = ToolProperty<TexPropType>
+export type TexProperty = ToolPropertyBase<TexPropType>
 export type TexPropertyBlock = {[k: string]: TexProperty}
 
 export const TextureShaderFlags = {
@@ -87,7 +87,7 @@ export class TextureShader {
         if (!(k in slist)) {
           if (v instanceof Array) {
             finalV = (v as TexProperty[]).map((prop) => prop.copy().getValue()) as unknown as TexPropType
-          } else if (v instanceof ToolProperty) {
+          } else if (v instanceof ToolPropertyBase) {
             finalV = v.copy().getValue()
           }
         } else {

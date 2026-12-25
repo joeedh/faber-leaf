@@ -28,7 +28,7 @@ export class SetImageTypeOp extends ToolOp<SetImageTypeInputs, {}, ToolContext, 
       toolpath: 'image.set_type',
       inputs: {
         image: new DataRefProperty(ImageBlock),
-        type : new EnumProperty(ImageTypes.FLOAT_BUFFER, ImageTypes),
+        type : new EnumProperty(ImageTypes.FLOAT_BUFFER, {enum: ImageTypes}),
       },
     }
   }

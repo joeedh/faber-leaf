@@ -248,7 +248,7 @@ export class ToolMode<NodeInputs extends INodeSocketSet = {}, NodeOutputs extend
       icons[k] = def.icon ? def.icon : -1
     }
 
-    const prop = new EnumProperty(undefined, enumdef)
+    const prop = new EnumProperty(undefined, {enum: enumdef})
     prop.addIcons(icons)
     prop.addUINames(uinames)
     prop.addDescriptions(descr)
@@ -636,7 +636,12 @@ export function makeToolModeEnum() {
     i++
   }
 
-  const prop = new EnumProperty(undefined, map, 'toolmode', 'Tool Mode', 'Active tool mode')
+  const prop = new EnumProperty(undefined, {
+    enum       : map,
+    apiname    : 'toolmode',
+    uiname     : 'Tool Mode',
+    description: 'Active tool mode',
+  })
 
   prop.addIcons(icons)
   prop.addDescriptions(descr)

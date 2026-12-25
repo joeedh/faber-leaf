@@ -351,7 +351,7 @@ Scene {
   selectMask   : string | obj.selectMaskName;
   cursor3D     : mat4;
   envlight     : EnvLight;
-  toolmode_i   : string | obj.constructor.toolModeProp.keys[obj.toolmode_i];
+  toolmode_i   : string | obj.constructor.toolModeProp.enum.keys[obj.toolmode_i];
   toolmodes    : array(abstract(ToolMode));
   collection   : DataRef | DataRef.fromBlock(obj.collection);
   fps          : int;
@@ -432,7 +432,7 @@ propIslandOnly : bool;
       }
     }
 
-    this.toolmode_i = Scene.toolModeProp.values['object'] as number
+    this.toolmode_i = Scene.toolModeProp.enum.values['object'] as number
 
     const busgetter = () => {
       if (!peekAppState()?.datalib) {
@@ -454,8 +454,8 @@ propIslandOnly : bool;
       ToolMode,
       () => {
         // Scene.toolModeProp should have been updated already
-        const key = Scene.toolModeProp.keys[this.toolmode_i]
-        this.toolmode_i = Scene.toolModeProp.values[key] as number
+        const key = Scene.toolModeProp.enum.keys[this.toolmode_i]
+        this.toolmode_i = Scene.toolModeProp.enum.values[key] as number
 
         if (this.toolmode_i === undefined) {
           this.switchToolMode(0)
@@ -636,7 +636,7 @@ propIslandOnly : bool;
       mode = mode ? 1 : 0
     }
 
-    const i = typeof mode == 'number' ? mode : (Scene.toolModeProp.values[mode] as number)
+    const i = typeof mode == 'number' ? mode : (Scene.toolModeProp.enum.values[mode] as number)
 
     if (i === undefined) {
       throw new Error('invalid tool mode ' + mode)
@@ -847,7 +847,7 @@ propIslandOnly : bool;
 
     //detected dead toolmodes
     this.toolmodes = this.toolmodes.filter((mode) => mode.setManager)
-    this.toolmode_i = Scene.toolModeProp.values[this.toolmode_i] as number
+    this.toolmode_i = Scene.toolModeProp.enum.values[this.toolmode_i] as number
 
     //sanity check
     if (this.toolmode_i === undefined) {
@@ -858,7 +858,7 @@ propIslandOnly : bool;
       mode.setManager(this.widgets)
 
       const def = (mode.constructor as unknown as {toolModeDefine(): {name: string}}).toolModeDefine()
-      const i = Scene.toolModeProp.values[def.name]
+      const i = Scene.toolModeProp.enum.values[def.name]
 
       // A mode whose addon is disabled is still deserializable (nstructjs knows
       // the struct) but has no enum slot, so it stays in `toolmodes` to round-trip

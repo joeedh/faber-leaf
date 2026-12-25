@@ -8,7 +8,7 @@ import {
   nstructjs,
   DataAPI,
   DataStruct,
-  ToolProperty,
+  ToolPropertyBase,
   Container,
 } from '../path.ux/scripts/pathux.js'
 import type {StructReader} from '../path.ux/scripts/util/nstructjs.js'
@@ -182,7 +182,7 @@ graph.IntSocket {
   static defineAPI(api: DataAPI, sockstruct: DataStruct): void {
     const def = sockstruct.int('value', 'value', 'value').noUnits()
 
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as IntSocket).graphUpdate(true)
     })
   }
@@ -259,7 +259,7 @@ graph.Vec2Socket {
   static defineAPI(api: DataAPI, sockstruct: DataStruct): void {
     const def = sockstruct.vec2('value', 'value', 'value').noUnits()
 
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as Vec2Socket).graphUpdate(true)
     })
   }
@@ -327,7 +327,7 @@ graph.Vec3Socket {
   static defineAPI(api: DataAPI, sockstruct: DataStruct): void {
     const def = sockstruct.vec3('value', 'value', 'value').uiNameGetter(nodeSocket_api_uiname)
 
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as Vec3Socket).graphUpdate(true)
     })
   }
@@ -405,7 +405,7 @@ graph.Vec4Socket {
   static defineAPI(api: DataAPI, sockstruct: DataStruct): void {
     const def = sockstruct.vec4('value', 'value', 'value').noUnits()
 
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as Vec4Socket).graphUpdate(true)
     })
   }
@@ -477,7 +477,7 @@ graph.RGBSocket {
   static defineAPI(api: DataAPI, sockstruct: DataStruct) {
     const def = sockstruct.color3('value', 'value', 'value').uiNameGetter(nodeSocket_api_uiname)
 
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as RGBSocket).graphUpdate(true)
     })
   }
@@ -527,7 +527,7 @@ graph.RGBASocket {
   static defineAPI(api: DataAPI, sockstruct: DataStruct): void {
     const def = sockstruct.color4('value', 'value', 'value').uiNameGetter(nodeSocket_api_uiname).noUnits()
 
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as RGBASocket).graphUpdate(true)
     })
   }
@@ -576,7 +576,7 @@ graph.FloatSocket {
   static defineAPI(api: DataAPI, sockstruct: DataStruct): void {
     const def = sockstruct.float('value', 'value', 'value').noUnits()
 
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as FloatSocket).graphUpdate(true)
     })
   }
@@ -686,7 +686,7 @@ graph.EnumSocket {
 
   defineInstanceAPI(api: DataAPI, sockstruct: DataStruct): void {
     const def = sockstruct.enum('value', 'value', this.items, this.uiname).uiNames(this.uimap)
-    def.on('change', function (this: ToolProperty) {
+    def.on('change', function (this: ToolPropertyBase) {
       ;(this.dataref as EnumSocket).graphUpdate(true)
     })
   }

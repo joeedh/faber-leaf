@@ -1,6 +1,6 @@
 import {
   nstructjs,
-  ToolProperty,
+  ToolPropertyBase,
   EnumProperty,
   util,
   DataAPI,
@@ -37,11 +37,6 @@ let MissingDataBlockType: IDataBlockConstructor | undefined
 export function setMissingDataBlockType(cls: IDataBlockConstructor): void {
   MissingDataBlockType = cls
 }
-
-// eslint-disable-next-line prefer-const -- assigned once below, after the type it references is declared (forward reference)
-let DATAREFType: number | undefined
-// eslint-disable-next-line prefer-const -- assigned once below, after the type it references is declared (forward reference)
-let DATAREFLISTType: number | undefined
 
 export interface IBlockRef {
   lib_id: number
@@ -951,7 +946,12 @@ Library {
       icons[block.name] = icon
     }
 
-    const prop = new EnumProperty(undefined, ret, tname, uiname + 's', uiname + 's')
+    const prop = new EnumProperty(undefined, {
+      enum       : ret,
+      apiname    : tname,
+      uiname     : uiname + 's',
+      description: uiname + 's',
+    })
     prop.addIcons(icons)
 
     return prop
@@ -1109,7 +1109,12 @@ Library {
   }
 }
 
-export class DataRefProperty<BlockType extends DataBlock> extends ToolProperty<DataRef<BlockType>> {
+export class DataRefProperty<BlockType extends DataBlock> extends ToolPropertyBase<
+  DataRef<BlockType>,
+  'faber.dataRef'
+> {
+  static readonly type = 'faber.dataRef'
+
   static STRUCT = nstructjs.inlineRegister(
     this,
     `
@@ -1130,13 +1135,9 @@ DataRefProperty {
     flag = 0,
     icon = -1
   ) {
-    super(DATAREFType)
+    super({apiname, uiname, description, icon})
 
-    this.apiname = apiname
-    this.uiname = uiname
-    this.description = description
     this.flag = flag
-    this.icon = icon
 
     if (typeof type === 'string') {
       type = DataBlock.getClass(type as unknown as string)
@@ -1223,14 +1224,14 @@ DataRefProperty {
   }
 }
 
-DATAREFType = ToolProperty.register(DataRefProperty)
+export class DataRefListProperty extends ToolPropertyBase<DataRef[] | DataBlock[] | number[], 'faber.dataRefList'> {
+  static readonly type = 'faber.dataRefList'
 
-export class DataRefListProperty extends ToolProperty<DataRef[] | DataBlock[] | number[]> {
   blockType: string
   data: DataRef[]
 
   constructor(typeName: string, apiname: string, uiname = '', description = '', flag = 0, icon = -1) {
-    super(DATAREFLISTType)
+    super()
 
     this.blockType = typeName
     this.data = []
@@ -1285,8 +1286,6 @@ export class DataRefListProperty extends ToolProperty<DataRef[] | DataBlock[] | 
     return ret
   }
 }
-
-DATAREFLISTType = ToolProperty.register(DataRefListProperty)
 
 export type DataRefType = number | DataRef | DataBlock
 

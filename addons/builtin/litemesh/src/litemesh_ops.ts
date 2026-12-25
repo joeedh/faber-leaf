@@ -185,12 +185,12 @@ export class AddLiteMeshCubeOp extends AddLiteMeshShapeOp<{
       toolpath: 'litemesh.add_cube',
       uiname  : 'Add Cube (SculptCore)',
       inputs: {
-        sphere   : new FloatProperty(0.0).setRange(0.0, 1.0).noUnits(),
-        goalFaces: new IntProperty(0).setRange(0, 1024 * 1024 * 6).noUnits(),
+        sphere   : new FloatProperty(0.0, {range: [0.0, 1.0], base: 'none', display: 'none'}),
+        goalFaces: new IntProperty(0, {range: [0, 1024 * 1024 * 6], base: 'none', display: 'none'}),
         size     : new FloatProperty(1.0),
       },
       outputs: {
-        newObjectId: new IntProperty(-1).noUnits().private(),
+        newObjectId: new IntProperty(-1, {base: 'none', display: 'none'}).private(),
       },
     }
   }
@@ -223,7 +223,7 @@ export class AddLiteMeshPlaneOp extends AddLiteMeshShapeOp<{size: FloatProperty}
         size: new FloatProperty(1.0),
       },
       outputs: {
-        newObjectId: new IntProperty(-1).noUnits().private(),
+        newObjectId: new IntProperty(-1, {base: 'none', display: 'none'}).private(),
       },
     }
   }
@@ -450,7 +450,7 @@ export class SculptLayerRemoveOp extends SculptLayerOpBase<{layer: IntProperty}>
     return {
       toolpath: 'litemesh.sculpt_layer_remove',
       uiname  : 'Remove Sculpt Layer',
-      inputs  : {layer: new IntProperty(-1).noUnits()},
+      inputs  : {layer: new IntProperty(-1, {base: 'none', display: 'none'})},
     }
   }
 
@@ -512,8 +512,8 @@ export class SculptLayerSetWeightOp extends SculptLayerOpBase<{layer: IntPropert
       toolpath: 'litemesh.sculpt_layer_set_weight',
       uiname  : 'Sculpt Layer Weight',
       inputs: {
-        layer : new IntProperty(-1).noUnits(),
-        weight: new FloatProperty(1.0).setRange(-2, 2).noUnits(),
+        layer : new IntProperty(-1, {base: 'none', display: 'none'}),
+        weight: new FloatProperty(1.0, {range: [-2, 2], base: 'none', display: 'none'}),
       },
     }
   }
@@ -561,8 +561,8 @@ export class SculptLayerSetFlagOp extends SculptLayerOpBase<{
       toolpath: 'litemesh.sculpt_layer_set_flag',
       uiname  : 'Sculpt Layer State',
       inputs: {
-        layer: new IntProperty(-1).noUnits(),
-        kind : new EnumProperty(0, {ENABLED: 0, FROZEN: 1}),
+        layer: new IntProperty(-1, {base: 'none', display: 'none'}),
+        kind : new EnumProperty(0, {enum: {ENABLED: 0, FROZEN: 1}}),
         value: new BoolProperty(true),
       },
     }
@@ -614,7 +614,7 @@ export class SculptLayerSetTargetOp extends SculptLayerOpBase<{layer: IntPropert
     return {
       toolpath: 'litemesh.sculpt_layer_set_target',
       uiname  : 'Sculpt Layer Edit Target',
-      inputs  : {layer: new IntProperty(-1).noUnits()},
+      inputs  : {layer: new IntProperty(-1, {base: 'none', display: 'none'})},
     }
   }
 
@@ -683,7 +683,7 @@ export class MultiresEnableOp extends MultiresOpBase<{levels: IntProperty}> {
     return {
       toolpath: 'litemesh.multires_enable',
       uiname  : 'Enable Multires',
-      inputs  : {levels: new IntProperty(2).setRange(1, 7).noUnits()},
+      inputs  : {levels: new IntProperty(2, {range: [1, 7], base: 'none', display: 'none'})},
     }
   }
 
@@ -728,7 +728,7 @@ export class MultiresSetLevelOp extends MultiresOpBase<{level: IntProperty}> {
     return {
       toolpath: 'litemesh.multires_set_level',
       uiname  : 'Multires Level',
-      inputs  : {level: new IntProperty(1).setRange(1, 16).noUnits()},
+      inputs  : {level: new IntProperty(1, {range: [1, 16], base: 'none', display: 'none'})},
     }
   }
 
@@ -1601,7 +1601,7 @@ export class GenerateUVOp extends LiteMeshAttrOp<{
       toolpath: 'litemesh.generate_uv',
       uiname  : 'Generate UVs from Seams',
       inputs: {
-        margin: new FloatProperty(0.01).setRange(0.0, 0.25).noUnits(),
+        margin: new FloatProperty(0.01, {range: [0.0, 0.25], base: 'none', display: 'none'}),
       },
     }
   }
@@ -1774,9 +1774,9 @@ export class SymmetrizeLiteMeshOp extends LiteMeshAttrOp<{
       uiname  : 'Symmetrize',
       icon    : Icons.SYMMETRIZE,
       inputs: ToolOp.inherit({
-        axes     : new FlagProperty(1, {X: 1, Y: 2, Z: 4}).saveLastValue(),
-        direction: new EnumProperty(1, {NEGATIVE: -1, POSITIVE: 1}).saveLastValue(),
-        threshold: new FloatProperty(1e-4).setRange(0, 2).noUnits().saveLastValue(),
+        axes     : new FlagProperty(1, {enum: {X: 1, Y: 2, Z: 4}}).saveLastValue(),
+        direction: new EnumProperty(1, {enum: {NEGATIVE: -1, POSITIVE: 1}}).saveLastValue(),
+        threshold: new FloatProperty(1e-4, {range: [0, 2], base: 'none', display: 'none'}).saveLastValue(),
       }),
     }
   }
@@ -1841,9 +1841,9 @@ export class SymmetrizeSnapLiteMeshOp extends LiteMeshAttrOp<{
       uiname  : 'Symmetrize (Snap)',
       icon    : Icons.SYMMETRIZE,
       inputs: ToolOp.inherit({
-        axes     : new FlagProperty(1, {X: 1, Y: 2, Z: 4}).saveLastValue(),
-        direction: new EnumProperty(1, {NEGATIVE: -1, POSITIVE: 1}).saveLastValue(),
-        threshold: new FloatProperty(1e-4).setRange(0, 2).noUnits().saveLastValue(),
+        axes     : new FlagProperty(1, {enum: {X: 1, Y: 2, Z: 4}}).saveLastValue(),
+        direction: new EnumProperty(1, {enum: {NEGATIVE: -1, POSITIVE: 1}}).saveLastValue(),
+        threshold: new FloatProperty(1e-4, {range: [0, 2], base: 'none', display: 'none'}).saveLastValue(),
       }),
     }
   }
@@ -1945,7 +1945,7 @@ export class MarkSharpByAngleLiteMeshOp extends LiteMeshAttrOp<{
       uiname  : 'Mark Sharp by Angle',
       icon    : Icons.MARK_SHARP_ANGLE,
       inputs: {
-        angle: new FloatProperty(30).setRange(0, 180).noUnits().saveLastValue(),
+        angle: new FloatProperty(30, {range: [0, 180], base: 'none', display: 'none'}).saveLastValue(),
       },
     }
   }
@@ -2154,45 +2154,45 @@ export class QuadRemeshLiteMeshOp extends LiteMeshAttrOp<{
       toolpath: 'litemesh.quad_remesh',
       uiname  : 'Quad Remesh',
       inputs: {
-        targetQuadCount          : new IntProperty(15000).setRange(1, 1000000).noUnits(),
+        targetQuadCount          : new IntProperty(15000, {range: [1, 1000000], base: 'none', display: 'none'}),
         // 0 = derive the edge length from targetQuadCount (count mode).
-        targetEdgeLength         : new FloatProperty(0.0).setRange(0.0, 10.0),
+        targetEdgeLength         : new FloatProperty(0.0, {range: [0.0, 10.0]}),
         useCurvature             : new BoolProperty(true),
         useSharpFeatures         : new BoolProperty(false),
-        sharpAngle               : new FloatProperty(0.7853982).setRange(0.0, Math.PI),
+        sharpAngle               : new FloatProperty(0.7853982, {range: [0.0, Math.PI]}),
         useDensity               : new BoolProperty(false),
         reproject                : new BoolProperty(false),
-        smoothIterations         : new IntProperty(2).setRange(0, 20).noUnits(),
-        smoothStrength           : new FloatProperty(0.5).setRange(0.0, 1.0).noUnits(),
-        seed                     : new IntProperty(1).setRange(0, 1 << 30).noUnits(),
+        smoothIterations         : new IntProperty(2, {range: [0, 20], base: 'none', display: 'none'}),
+        smoothStrength           : new FloatProperty(0.5, {range: [0.0, 1.0], base: 'none', display: 'none'}),
+        seed                     : new IntProperty(1, {range: [0, 1 << 30], base: 'none', display: 'none'}),
         triage                   : new BoolProperty(true),
-        triageWeldRel            : new FloatProperty(1e-5).setRange(0.0, 1e-3).noUnits(),
-        triageMinComponentFrac   : new FloatProperty(0.0).setRange(0.0, 0.5).noUnits(),
-        curvatureSmoothIters     : new IntProperty(0).setRange(0, 20).noUnits(),
-        curvatureSmoothLambda    : new FloatProperty(0.5).setRange(0.0, 1.0).noUnits(),
-        fieldSmoothness          : new FloatProperty(1.0).setRange(0.1, 8.0).noUnits(),
-        curvatureWeight          : new FloatProperty(1.0).setRange(0.0, 8.0).noUnits(),
+        triageWeldRel            : new FloatProperty(1e-5, {range: [0.0, 1e-3], base: 'none', display: 'none'}),
+        triageMinComponentFrac   : new FloatProperty(0.0, {range: [0.0, 0.5], base: 'none', display: 'none'}),
+        curvatureSmoothIters     : new IntProperty(0, {range: [0, 20], base: 'none', display: 'none'}),
+        curvatureSmoothLambda    : new FloatProperty(0.5, {range: [0.0, 1.0], base: 'none', display: 'none'}),
+        fieldSmoothness          : new FloatProperty(1.0, {range: [0.1, 8.0], base: 'none', display: 'none'}),
+        curvatureWeight          : new FloatProperty(1.0, {range: [0.0, 8.0], base: 'none', display: 'none'}),
         singularityCancel        : new BoolProperty(true),
-        singularityCancelMaxSep  : new FloatProperty(1.5).setRange(0.5, 4.0).noUnits(),
+        singularityCancelMaxSep  : new FloatProperty(1.5, {range: [0.5, 4.0], base: 'none', display: 'none'}),
         autoDensity              : new BoolProperty(false),
-        densityMin               : new FloatProperty(0.25).setRange(0.05, 1.0).noUnits(),
-        densityMax               : new FloatProperty(4.0).setRange(1.0, 16.0).noUnits(),
-        densityGradation         : new FloatProperty(0.5).setRange(0.0, 2.0).noUnits(),
-        densityGradationIters    : new IntProperty(10).setRange(1, 30).noUnits(),
+        densityMin               : new FloatProperty(0.25, {range: [0.05, 1.0], base: 'none', display: 'none'}),
+        densityMax               : new FloatProperty(4.0, {range: [1.0, 16.0], base: 'none', display: 'none'}),
+        densityGradation         : new FloatProperty(0.5, {range: [0.0, 2.0], base: 'none', display: 'none'}),
+        densityGradationIters    : new IntProperty(10, {range: [1, 30], base: 'none', display: 'none'}),
         preRemesh                : new BoolProperty(false),
-        preRemeshTarget          : new FloatProperty(0.0).setRange(0.0, 10.0).noUnits(),
-        preRemeshIters           : new IntProperty(0).setRange(0, 20).noUnits(),
+        preRemeshTarget          : new FloatProperty(0.0, {range: [0.0, 10.0], base: 'none', display: 'none'}),
+        preRemeshIters           : new IntProperty(0, {range: [0, 20], base: 'none', display: 'none'}),
         preRemeshDensity         : new BoolProperty(true),
-        preRemeshGradation       : new FloatProperty(0.5).setRange(0.0, 2.0).noUnits(),
-        preRemeshGradationIters  : new IntProperty(10).setRange(1, 30).noUnits(),
-        preRemeshAlign           : new FloatProperty(1.0).setRange(0.0, 1.0).noUnits(),
-        preRemeshFieldCadence    : new IntProperty(2).setRange(1, 8).noUnits(),
-        preRemeshBootstrapIters  : new IntProperty(-1).setRange(-1, 8).noUnits(),
-        preRemeshSmoothIters     : new IntProperty(5).setRange(0, 20).noUnits(),
-        preRemeshSmoothLambda    : new FloatProperty(0.5).setRange(0.0, 1.0).noUnits(),
-        preRemeshConvergeEps     : new FloatProperty(0.05).setRange(0.0, 0.2).noUnits(),
+        preRemeshGradation       : new FloatProperty(0.5, {range: [0.0, 2.0], base: 'none', display: 'none'}),
+        preRemeshGradationIters  : new IntProperty(10, {range: [1, 30], base: 'none', display: 'none'}),
+        preRemeshAlign           : new FloatProperty(1.0, {range: [0.0, 1.0], base: 'none', display: 'none'}),
+        preRemeshFieldCadence    : new IntProperty(2, {range: [1, 8], base: 'none', display: 'none'}),
+        preRemeshBootstrapIters  : new IntProperty(-1, {range: [-1, 8], base: 'none', display: 'none'}),
+        preRemeshSmoothIters     : new IntProperty(5, {range: [0, 20], base: 'none', display: 'none'}),
+        preRemeshSmoothLambda    : new FloatProperty(0.5, {range: [0.0, 1.0], base: 'none', display: 'none'}),
+        preRemeshConvergeEps     : new FloatProperty(0.05, {range: [0.0, 0.2], base: 'none', display: 'none'}),
         preRemeshPreserveFeatures: new BoolProperty(true),
-        preRemeshSharpAngle      : new FloatProperty(0.7853982).setRange(0.0, Math.PI),
+        preRemeshSharpAngle      : new FloatProperty(0.7853982, {range: [0.0, Math.PI]}),
       },
     }
   }

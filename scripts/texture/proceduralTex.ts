@@ -11,7 +11,7 @@ import {
   Vector4,
   Matrix4,
   util,
-  ToolProperty,
+  ToolPropertyBase,
   DataAPI,
   DataStruct,
   IVector3,
@@ -204,7 +204,7 @@ export class PatternGen {
 
     this.bindUniforms(uniforms)
 
-    const uniformProps: {[k: string]: ToolProperty<any>} = {}
+    const uniformProps: {[k: string]: ToolPropertyBase<any>} = {}
 
     for (const k in uniforms) {
       let v = uniforms[k]
@@ -1186,7 +1186,7 @@ export class ProceduralTex extends DataBlock {
       i++
     }
 
-    return new EnumProperty(0, enumdef).addUINames(uinames).addIcons(icons)
+    return new EnumProperty(0, {enum: enumdef}).addUINames(uinames).addIcons(icons)
   }
 
   static blockDefine() {
@@ -1590,7 +1590,7 @@ export function buildProcTextureAPI(
       function () {
         const tex = this.dataref
 
-        return prop.values[tex.generator.constructor.patternDefine().typeName] as number
+        return prop.enum.values[tex.generator.constructor.patternDefine().typeName] as number
       },
       function (val) {
         const tex = this.dataref

@@ -1,4 +1,4 @@
-import {Container, DataAPI, DataStruct, ToolProperty, Vector2, nstructjs, util} from '../path.ux/scripts/pathux.js'
+import {Container, DataAPI, DataStruct, ToolPropertyBase, Vector2, nstructjs, util} from '../path.ux/scripts/pathux.js'
 import {registerDataAPI} from '../data_api/api_define_registry.js'
 
 import '../util/polyfill.d.ts'
@@ -211,7 +211,7 @@ graph.NodeSocketType {
       uiname = this.constructor!.nodedef().uiname
     }
     if (uiname === undefined) {
-      uiname = ToolProperty.makeUIName(this.constructor!.nodedef().name)
+      uiname = ToolPropertyBase.makeUIName(this.constructor!.nodedef().name)
     }
 
     //XXX shouldn't this be this.graph_uiname?

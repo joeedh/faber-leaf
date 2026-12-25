@@ -558,6 +558,27 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `scene.tools.sculptcore.brush.bgcolor` | prop | Vec4Property | Secondary Color | range 0..1 |
 | `scene.tools.sculptcore.brush.cavityBlurSteps` | prop | IntProperty | Cavity Blur | range 0..8 |
 | `scene.tools.sculptcore.brush.cavityCurve` | prop | Curve1DProperty | Cavity Curve |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.cavityCurve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.cavityCurve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.cavityCurve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.cavityCurve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.cavityCurve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.cavityCurve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.cavityCurve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.cavityFactor` | prop | FloatProperty | Cavity Factor | range 0..5 |
 | `scene.tools.sculptcore.brush.color` | prop | Vec4Property | Primary Color | range 0..1 |
 | `scene.tools.sculptcore.brush.colorMixMode` | prop | EnumProperty | Color Mix | enum {MIX, MULTIPLY, SCREEN, OVERLAY, DIFFERENCE, ADD, SUBTRACT, DARKEN, LIGHTEN} |
@@ -592,35 +613,266 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `scene.tools.sculptcore.brush.dynamics` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.autosmooth` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.autosmooth.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmooth.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.autosmooth.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.autosmoothInflate` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.autosmoothInflate.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.concaveFilter` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.concaveFilter.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.concaveFilter.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.pinch` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.pinch.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.pinch.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.pinch.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.radius` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.radius.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.radius.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.radius.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.rake` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.rake.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.rake.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.rake.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.sharp` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.sharp.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.sharp.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.sharp.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.smoothProj` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.smoothProj.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.smoothProj.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.smoothProj.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.dynamics.strength` | struct |  |  |  |
 | `scene.tools.sculptcore.brush.dynamics.strength.curve` | prop | Curve1DProperty | Curve |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.dynamics.strength.curve.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.dynamics.strength.useDynamics` | prop | BoolProperty | Use Dynamics |  |
 | `scene.tools.sculptcore.brush.enhanceInner` | prop | IntProperty | Detail Inner | range 0..6 |
 | `scene.tools.sculptcore.brush.enhanceRings` | prop | IntProperty | Detail Scale | range 1..8 |
 | `scene.tools.sculptcore.brush.falloff` | prop | Curve1DProperty | Falloff |  |
+| `scene.tools.sculptcore.brush.falloff.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.falloff.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.falloff.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.falloff.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.falloff.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.falloff.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.falloff.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.falloff.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.falloff.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.falloff.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.falloff.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.falloff.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.falloff.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.falloff.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.falloff.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.falloff.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.falloff.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.falloff.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.falloff.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.falloff.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.falloff.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.falloff2` | prop | Curve1DProperty | Falloff |  |
+| `scene.tools.sculptcore.brush.falloff2.active` | dynamicStruct |  |  | dynamic |
+| `scene.tools.sculptcore.brush.falloff2.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `scene.tools.sculptcore.brush.falloff2.active.decay` | prop | FloatProperty | Decay |  |
+| `scene.tools.sculptcore.brush.falloff2.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `scene.tools.sculptcore.brush.falloff2.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `scene.tools.sculptcore.brush.falloff2.active.equation` | prop | StringProperty | Equation |  |
+| `scene.tools.sculptcore.brush.falloff2.active.freq` | prop | FloatProperty | Freq |  |
+| `scene.tools.sculptcore.brush.falloff2.active.height` | prop | FloatProperty | Height |  |
+| `scene.tools.sculptcore.brush.falloff2.active.in_mode` | prop | BoolProperty | In |  |
+| `scene.tools.sculptcore.brush.falloff2.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `scene.tools.sculptcore.brush.falloff2.active.mode` | prop | BoolProperty | Out Mode |  |
+| `scene.tools.sculptcore.brush.falloff2.active.mode_in` | prop | BoolProperty | in |  |
+| `scene.tools.sculptcore.brush.falloff2.active.mode_out` | prop | BoolProperty | out |  |
+| `scene.tools.sculptcore.brush.falloff2.active.offset` | prop | FloatProperty | Offset |  |
+| `scene.tools.sculptcore.brush.falloff2.active.period` | prop | FloatProperty | Period |  |
+| `scene.tools.sculptcore.brush.falloff2.active.phase` | prop | FloatProperty | Phase |  |
+| `scene.tools.sculptcore.brush.falloff2.active.scale` | prop | FloatProperty | Scale |  |
+| `scene.tools.sculptcore.brush.falloff2.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `scene.tools.sculptcore.brush.falloff2.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `scene.tools.sculptcore.brush.falloff2.xRange` | prop | Vec2Property | X Range |  |
+| `scene.tools.sculptcore.brush.falloff2.yRange` | prop | Vec2Property | Y Range |  |
 | `scene.tools.sculptcore.brush.flag` | prop | FlagProperty | Flag | enum {SELECT, SHARED_SIZE, DYNTOPO, INVERT_CONCAVE_FILTER, MULTIGRID_SMOOTH, PLANAR_SMOOTH, CURVE_RAKE_ONLY_POS_X, INVERT, LINE_FALLOFF, SQUARE, USE_LINE_CURVE, ACCUMULATE, AUTOMASK_CAVITY, AUTOMASK_CAVITY_INVERT, AUTOMASK_CAVITY_CURVE, AUTOMASK_VIEW_NORMAL, CULL_BACKFACES, SHARED_CULL_BACKFACES} |
 | `scene.tools.sculptcore.brush.graph_flag` | prop | FlagProperty | Graph Flags | enum {SELECT, UPDATE, SORT_TAG, CYCLE_TAG, DISABLED, ZOMBIE, SAVE_PROXY, FORCE_SOCKET_INHERIT, FORCE_FLAG_INHERIT, FORCE_INHERIT} |
 | `scene.tools.sculptcore.brush.graph_id` | prop | IntProperty | Graph ID |  |
@@ -819,7 +1071,7 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.app.__load_file.fileBuffer` | prop | ArrayBufferProperty | File Buffer |  |
 | `toolDefaults.app.prop_set` | struct |  |  |  |
 | `toolDefaults.app.prop_set.dataPath` | prop | StringProperty | Data Path |  |
-| `toolDefaults.app.prop_set.destType` | prop | EnumProperty | Dest Type | enum {INT, STRING, BOOL, ENUM, FLAG, FLOAT, VEC2, VEC3, VEC4, MATRIX4, QUAT, PROPLIST, STRSET, CURVE, FLOAT_ARRAY, REPORT, ARRAY_BUFFER, DataRefProperty, DataRefListProperty, BrushProperty, PaintSampleProperty} |
+| `toolDefaults.app.prop_set.destType` | prop | EnumProperty | Dest Type | enum {INT, STRING, BOOL, ENUM, FLAG, FLOAT, VEC2, VEC3, VEC4, MATRIX4, QUAT, PROPLIST, STRSET, CURVE, FLOAT_ARRAY, REPORT, ARRAY_BUFFER} |
 | `toolDefaults.app.prop_set.flagBit` | prop | IntProperty | Flag Bit |  |
 | `toolDefaults.app.prop_set.fullSaveUndo` | prop | BoolProperty | Full Save Undo |  |
 | `toolDefaults.app.prop_set.massSetPath` | prop | StringProperty | Mass Set Path |  |
@@ -841,8 +1093,11 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.curve1d.bspline_add_point.dataPath` | prop | StringProperty | Data Path |  |
 | `toolDefaults.curve1d.bspline_add_point.x` | prop | FloatProperty | X |  |
 | `toolDefaults.curve1d.bspline_add_point.y` | prop | FloatProperty | Y |  |
+| `toolDefaults.curve1d.bspline_commit` | struct |  |  |  |
+| `toolDefaults.curve1d.bspline_commit.dataPath` | prop | StringProperty | Data Path |  |
 | `toolDefaults.curve1d.bspline_delete_point` | struct |  |  |  |
 | `toolDefaults.curve1d.bspline_delete_point.dataPath` | prop | StringProperty | Data Path |  |
+| `toolDefaults.curve1d.bspline_delete_point.point` | prop | IntProperty | Point |  |
 | `toolDefaults.curve1d.bspline_load_template` | struct |  |  |  |
 | `toolDefaults.curve1d.bspline_load_template.dataPath` | prop | StringProperty | Data Path |  |
 | `toolDefaults.curve1d.bspline_load_template.template` | prop | EnumProperty | Template | enum {CONSTANT, LINEAR, SHARP, SQRT, SMOOTH, SMOOTHER, SHARPER, SPHERE, REVERSE_LINEAR, GUASSIAN} |
@@ -1218,6 +1473,9 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.nodeview.box_select` | struct |  |  |  |
 | `toolDefaults.nodeview.link_drag` | struct |  |  |  |
 | `toolDefaults.nodeview.translate_node` | struct |  |  |  |
+| `toolDefaults.numslider` | struct |  |  |  |
+| `toolDefaults.numslider.ruler` | struct |  |  |  |
+| `toolDefaults.numslider.track` | struct |  |  |  |
 | `toolDefaults.object` | struct |  |  |  |
 | `toolDefaults.object.apply_transform` | struct |  |  |  |
 | `toolDefaults.object.apply_transform.mode` | prop | FlagProperty | Mode | enum {LOC, ROT, SCALE, ALL} |
@@ -1249,6 +1507,7 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.panzoom` | struct |  |  |  |
 | `toolDefaults.panzoom.pan` | struct |  |  |  |
 | `toolDefaults.panzoom.pan.velpanPath` | prop | StringProperty | Velpan Path |  |
+| `toolDefaults.panzoom.pinch` | struct |  |  |  |
 | `toolDefaults.richtext` | struct |  |  |  |
 | `toolDefaults.richtext.edit` | struct |  |  |  |
 | `toolDefaults.richtext.edit.inverse` | prop | StringProperty | Inverse |  |
@@ -1257,10 +1516,33 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.sculptcore.paint` | struct |  |  |  |
 | `toolDefaults.sculptcore.paint.brush` | prop | BrushProperty | Brush |  |
 | `toolDefaults.sculptcore.paint.falloff` | prop | Curve1DProperty | Falloff |  |
+| `toolDefaults.sculptcore.paint.falloff.active` | dynamicStruct |  |  | dynamic |
+| `toolDefaults.sculptcore.paint.falloff.active.amplitude` | prop | FloatProperty | Amplitude |  |
+| `toolDefaults.sculptcore.paint.falloff.active.decay` | prop | FloatProperty | Decay |  |
+| `toolDefaults.sculptcore.paint.falloff.active.deg` | prop | IntProperty | Degree | range 1..7 |
+| `toolDefaults.sculptcore.paint.falloff.active.deviation` | prop | FloatProperty | STD Deviation |  |
+| `toolDefaults.sculptcore.paint.falloff.active.equation` | prop | StringProperty | Equation |  |
+| `toolDefaults.sculptcore.paint.falloff.active.freq` | prop | FloatProperty | Freq |  |
+| `toolDefaults.sculptcore.paint.falloff.active.height` | prop | FloatProperty | Height |  |
+| `toolDefaults.sculptcore.paint.falloff.active.in_mode` | prop | BoolProperty | In |  |
+| `toolDefaults.sculptcore.paint.falloff.active.interpolating` | prop | BoolProperty | Interpolating |  |
+| `toolDefaults.sculptcore.paint.falloff.active.mode` | prop | BoolProperty | Out Mode |  |
+| `toolDefaults.sculptcore.paint.falloff.active.mode_in` | prop | BoolProperty | in |  |
+| `toolDefaults.sculptcore.paint.falloff.active.mode_out` | prop | BoolProperty | out |  |
+| `toolDefaults.sculptcore.paint.falloff.active.offset` | prop | FloatProperty | Offset |  |
+| `toolDefaults.sculptcore.paint.falloff.active.period` | prop | FloatProperty | Period |  |
+| `toolDefaults.sculptcore.paint.falloff.active.phase` | prop | FloatProperty | Phase |  |
+| `toolDefaults.sculptcore.paint.falloff.active.scale` | prop | FloatProperty | Scale |  |
+| `toolDefaults.sculptcore.paint.falloff.clipToRange` | prop | BoolProperty | Clip To Range |  |
+| `toolDefaults.sculptcore.paint.falloff.generatorType` | prop | EnumProperty | Type | enum {bspline, equation, guassian, bounce, elastic, ease, random} |
+| `toolDefaults.sculptcore.paint.falloff.xRange` | prop | Vec2Property | X Range |  |
+| `toolDefaults.sculptcore.paint.falloff.yRange` | prop | Vec2Property | Y Range |  |
 | `toolDefaults.sculptcore.paint.rendermat` | prop | Mat4Property | Rendermat |  |
 | `toolDefaults.sculptcore.paint.samples` | prop | PaintSampleProperty | Samples |  |
 | `toolDefaults.sculptcore.paint.symmetryAxes` | prop | FlagProperty | Symmetry Axes | enum {X, Y, Z} |
 | `toolDefaults.sculptcore.paint.viewportSize` | prop | Vec2Property | Viewport Size |  |
+| `toolDefaults.ui` | struct |  |  |  |
+| `toolDefaults.ui.marking_menu` | struct |  |  |  |
 | `toolDefaults.uveditor` | struct |  |  |  |
 | `toolDefaults.uveditor.clear_flag` | struct |  |  |  |
 | `toolDefaults.uveditor.clear_flag.dataPath` | prop | StringProperty | Data Path |  |

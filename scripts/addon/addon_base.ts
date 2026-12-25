@@ -4,7 +4,7 @@ import {
   ToolOp,
   vectormath,
   math,
-  ToolProperty,
+  ToolPropertyBase,
   IntProperty,
   FloatProperty,
   EnumProperty,
@@ -178,7 +178,7 @@ export class AddonAPI<T> {
   } as const
   readonly toolop = {
     ToolOp,
-    ToolProperty,
+    ToolPropertyBase,
     IntProperty,
     FloatProperty,
     StringProperty,

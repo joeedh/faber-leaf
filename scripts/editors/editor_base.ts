@@ -27,7 +27,7 @@ import {
   PropertySlots,
   ToolDef,
   ColumnFrame,
-  ToolProperty,
+  ToolPropertyBase,
   TabContainer,
   IAreaDef,
   IToolOpConstructor,
@@ -585,7 +585,7 @@ export function defineEditorAPI(api: DataAPI, cls: IEditorConstructor<any>): voi
 
   const def = cls.define()
   const name = (def.apiname ?? def.areaname).replace(NAME_RE, '_')
-  const uiname = def.uiname ?? ToolProperty.makeUIName(def.areaname)
+  const uiname = def.uiname ?? ToolPropertyBase.makeUIName(def.areaname)
 
   api.mapStruct(EditorAccessor, true).struct(name, name, uiname, api.mapStruct(cls))
   _editorCtxStruct?.struct('editors.' + name, name, uiname, api.mapStruct(cls))
@@ -863,7 +863,7 @@ Editor {
     st.vec2('pos', 'pos', 'Position', 'Position of editor in window')
     st.vec2('size', 'size', 'Size', 'Size of editor')
     st.string('type', 'type', 'Type', 'Editor type')
-      .customGet(function (this: ToolProperty) {
+      .customGet(function (this: ToolPropertyBase) {
         const editor = this.dataref as Editor
         return editor.constructor.define().areaname
       })
@@ -1037,7 +1037,7 @@ export function spawnToolSearchMenu(ctx: ViewContext) {
 
     if (refusal instanceof Promise) {
       menu.setItemDisabled(id)
-      void refusal.then(settled => {
+      void refusal.then((settled) => {
         if (settled === undefined) {
           menu.setItemEnabled(id)
         } else {

@@ -147,16 +147,10 @@ class MyTool<InputSlots extends PropertySlots = {}, OutputSlots extends Property
       return {
         toolpath: 'tools.mytool',
         inputs: {
-          myProp: new FloatProperty({
-            name: 'My Property',
-            default: 0.0,
-          }),
+          myProp: new FloatProperty(0.0, {uiname: 'My Property'}),
         },
         outputs: {
-          myOutput: new StringProperty({
-            name: 'My Output',
-            default: '',
-          }),
+          myOutput: new StringProperty('', {uiname: 'My Output'}),
         },
       }
     }
@@ -211,17 +205,11 @@ class MyTool<InputSlots extends PropertySlots = {}, OutputSlots extends Property
         toolpath: 'tools.mytool',
         //BAD!
         inputs: ToolOp.inherit({
-          myProp: new FloatProperty({
-            name: 'My Property',
-            default: 0.0,
-          }),
+          myProp: new FloatProperty(0.0, {uiname: 'My Property'}),
         }),
         //GOOD, not wrapped in ToolOp.inherit
         outputs: {
-          myOutput: new StringProperty({
-            name: 'My Output',
-            default: '',
-          }),
+          myOutput: new StringProperty('', {uiname: 'My Output'}),
         },
       }
     }

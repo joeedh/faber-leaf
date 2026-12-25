@@ -6,12 +6,8 @@ import {
   FloatProperty,
   EnumProperty,
   FlagProperty,
-  ToolProperty,
   Vec3Property,
   Mat4Property,
-  PropFlags,
-  PropTypes,
-  PropSubTypes,
   ToolOp,
   ToolFlags,
   UndoFlags,
@@ -56,7 +52,7 @@ export class AddLightOp extends ToolOp {
       icon       : Icons.LIGHT,
       inputs: {
         position: new Vec3Property(),
-        type    : new EnumProperty('POINT', LightTypes),
+        type    : new EnumProperty('POINT', {enum: LightTypes}),
       },
     }
   }

@@ -13,7 +13,6 @@ import {
   Mat4Property,
   FloatProperty,
   BoolProperty,
-  PropFlags,
   PropertySlots,
   StringSetProperty,
   ContextLike,
@@ -167,18 +166,20 @@ export class TransformOp<InputSet extends PropertySlots = {}, OutputSet extends 
         types           : TransDataType.buildTypesProp(TransDataType.defaultTypeNames()).private(),
         value           : new Vec3Property(),
         space           : new Mat4Property().private(),
-        snapMode        : new EnumProperty(SnapModes.NONE, SnapModes),
+        snapMode        : new EnumProperty(SnapModes.NONE, {enum: SnapModes}),
         constraint      : new Vec3Property([1.0, 1.0, 1.0]).private(), //locked constraint axes
         constraint_space: new Mat4Property().private(),
-        selmask         : new FlagProperty('GEOM', SelMask).private(),
-        propMode        : new EnumProperty(0, PropModes, undefined, 'Prop Mode', 'Proportional (magnet) mode'),
-        propRadius: new FloatProperty(
-          0.125,
-          'propradius',
-          'Prop Radius',
-          'Proportional radius',
-          PropFlags.SAVE_LAST_VALUE
-        ),
+        selmask         : new FlagProperty('GEOM', {enum: SelMask}).private(),
+        propMode: new EnumProperty(0, {
+          enum       : PropModes,
+          uiname     : 'Prop Mode',
+          description: 'Proportional (magnet) mode',
+        }),
+        propRadius: new FloatProperty(0.125, {
+          apiname    : 'propradius',
+          uiname     : 'Prop Radius',
+          description: 'Proportional radius',
+        }),
         propEnabled     : new BoolProperty(false),
       },
     }

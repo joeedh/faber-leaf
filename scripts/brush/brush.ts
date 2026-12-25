@@ -11,7 +11,7 @@ import {
   TexUserFlags,
   TexUserModes,
 } from '../texture/proceduralTex'
-import {nstructjs, Number4, ToolProperty} from '../path.ux/pathux.js'
+import {nstructjs, Number4, ToolPropertyBase} from '../path.ux/pathux.js'
 import type {Scene} from '../scene/scene.js'
 import type {ToolContext} from '../core/context'
 import type {StructReader} from '../path.ux/scripts/util/nstructjs.js'
@@ -600,7 +600,7 @@ export function makeDefaultBrushes() {
       continue
     }
 
-    const name = ToolProperty.makeUIName(SculptTools[k] as string)
+    const name = ToolPropertyBase.makeUIName(SculptTools[k] as string)
     const brush = new SculptBrush()
     brush.name = name
     brush.tool = parseInt(k) as SculptTools

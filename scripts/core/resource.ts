@@ -1,5 +1,5 @@
 import {EventBase} from './eventbase.js'
-import {EnumProperty, ToolProperty} from '../path.ux/scripts/pathux.js'
+import {EnumProperty, ToolPropertyBase} from '../path.ux/scripts/pathux.js'
 
 /**
 
@@ -120,11 +120,11 @@ export class ResourceManager {
       name = def.name
 
       e[def.name] = def.name
-      ui_value_names[def.name] = def.uiName ?? ToolProperty.makeUIName(def.name)
+      ui_value_names[def.name] = def.uiName ?? ToolPropertyBase.makeUIName(def.name)
       icons[def.name] = def.icon !== undefined && def.icon !== null ? def.icon : -1
     }
 
-    const prop = new EnumProperty(name, e)
+    const prop = new EnumProperty(name, {enum: e})
     prop.addUINames(ui_value_names)
     prop.addIcons(icons)
 
