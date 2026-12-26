@@ -85,6 +85,10 @@ const EVAL = `(async () => {
       return exec('object.selectone(objectId=' + other.lib_id + ' setActive=true mode=UNIQUE)')
     })
 
+    const lastId = () => Array.from(ctx().scene.objects).pop().lib_id
+    await step('deselect', selected, () => exec('object.selectone(objectId=' + lastId() + ' mode=SUB)'))
+    await step('add', selected, () => exec('object.selectone(objectId=' + lastId() + ' mode=ADD)'))
+
     const places = () =>
       Array.from(ctx().scene.objects)
         .map((ob) => Array.from(ob.inputs.loc.getValue()).slice(0, 3).map((f) => f.toFixed(3)).join(' '))
@@ -112,6 +116,9 @@ const EVAL = `(async () => {
       point('pointerdown', 0.7, 0.6)
       point('pointerup', 0.7, 0.6)
     })
+
+    const objects = () => names(ctx().scene.objects)
+    await step('delete', objects, () => exec('object.delete_selected()'))
 
     Object.defineProperty(ctx(), 'nullProp', {value: null, configurable: true})
     r.lockedNull = ctx().toLocked().nullProp
@@ -201,7 +208,7 @@ maybe('undo and redo of app tools (headless)', () => {
     expect(result.error).toBeUndefined()
   })
 
-  test.each(['material', 'image', 'select', 'translate'])('%s', (name) => {
+  test.each(['material', 'image', 'select', 'deselect', 'add', 'translate', 'delete'])('%s', (name) => {
     const step = result.steps[name]
     expect(step.after).not.toBe(step.before)
     expect(step.undone).toBe(step.before)

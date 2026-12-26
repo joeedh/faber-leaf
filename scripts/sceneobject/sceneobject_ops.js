@@ -73,28 +73,23 @@ export class ObjectTools extends StandardTools {
 
   static Delete(ctx) {
     ctx.api.execTool(ctx, 'object.delete_selected()')
-    s
   }
 
   static SelectOne(ctx, unique = true) {
-    let view3d = ctx.view3d
-    let scene = ctx.scene
-
     if (ctx.scene.objects.highlight !== undefined) {
       let tool = new ObjectSelectOneOp()
 
       let ob = ctx.scene.objects.highlight
-      tool.objectId = ob.lib_id
+      tool.inputs.objectId.setValue(ob.lib_id)
 
       if (unique) {
         tool.inputs.setActive.setValue(true)
-        tool.inputs.objectId.setValue(ob.lib_id)
         tool.inputs.mode.setValue(SelOneToolModes.UNIQUE)
       } else {
         let sel = ob.flag & ObjectFlags.SELECT
 
         tool.inputs.setActive.setValue(!sel)
-        tool.inputs.mode.setValue(sel ? SelOneToolModes.ADD : SelOneToolModes.SUB)
+        tool.inputs.mode.setValue(sel ? SelOneToolModes.SUB : SelOneToolModes.ADD)
       }
 
       ctx.toolstack.execTool(ctx, tool)
