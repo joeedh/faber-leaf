@@ -28,12 +28,13 @@ import {
   Mat4Property,
   Matrix4,
   StringProperty,
+  ToolHandler,
   ToolOp,
   Vec2Property,
   Vector2,
   Vector3,
 } from '@framework/pathux'
-import type {PropertySlots, ToolDef} from '@framework/pathux'
+import type {GestureStart, PropertySlots, ToolDef} from '@framework/pathux'
 
 import {
   UV_PIN,
@@ -158,6 +159,10 @@ export abstract class UVOpBase<Inputs extends PropertySlots = {}, Outputs extend
   execPost(ctx: ToolContext): void {
     this._redraw(ctx)
   }
+
+  finish(ctx: ToolContext, _cancelled: boolean): void {
+    this._redraw(ctx)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -269,8 +274,40 @@ export class SelectOneUVOp extends UVFlagOpBase<{elements: ListProperty<IntPrope
   }
 }
 
+/** Picks for a {@link SelectLinkedPickUVOp}: at once in immediate mode, else on a click. */
+class SelectLinkedPickHandler extends ToolHandler<SelectLinkedPickUVOp, ViewContext> {
+  start(ctx: ViewContext, how?: GestureStart) {
+    if (this.ended) {
+      return
+    }
+    super.start(ctx, how)
+
+    if (this.inputs.immediateMode.getValue()) {
+      this._pick()
+    }
+  }
+
+  on_pointerup(_e: PointerEvent): void {
+    this._pick()
+  }
+
+  /** The editor already highlights what is under the cursor; reuse that pick. */
+  private _pick(): void {
+    const element = this.op._editor(this.ctx)?.highlight ?? -1
+
+    if (element < 0) {
+      this.end(true)
+      return
+    }
+
+    this.inputs.element.setValue(element)
+    this.apply()
+    this.end()
+  }
+}
+
 /**
- * Select the island under the cursor. Modal so that the L hotkey can pick
+ * Select the island under the cursor. A gesture so that the L hotkey can pick
  * without a preceding click; `element` is what it picked, so redo needs no
  * pointer.
  */
@@ -283,61 +320,13 @@ export class SelectLinkedPickUVOp extends UVFlagOpBase<{
     return {
       uiname  : 'Select Linked (Pick)',
       toolpath: 'uveditor.pick_select_linked',
-      is_modal: true,
+      modal   : SelectLinkedPickHandler,
       inputs: ToolOp.inherit({
         element      : new IntProperty(-1),
         mode         : new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}),
         immediateMode: new BoolProperty(false),
       }),
     }
-  }
-
-  modalStart(ctx: ViewContext) {
-    const ret = super.modalStart(ctx)
-
-    if (this.inputs.immediateMode.getValue()) {
-      this._pickAndRun(this._editor(ctx)?.highlight ?? -1)
-    }
-
-    return ret
-  }
-
-  on_pointerup(e: PointerEvent): void {
-    const ctx = this.modal_ctx
-    const editor = this._editor(ctx)
-    const source = editor?.getSource()
-
-    if (!ctx || !editor || !source) {
-      this.modalEnd(true)
-      return
-    }
-
-    const local = editor.getLocalMouse(e, _tmp1)
-    editor.unprojectUV(local[0], local[1], _tmp2)
-
-    this._pickAndRun(editor.highlight)
-  }
-
-  on_keydown(e: KeyboardEvent): void {
-    if (e.code === 'Escape') {
-      this.modalEnd(true)
-      return
-    }
-    super.on_keydown(e)
-  }
-
-  /** The editor already highlights what is under the cursor; reuse that pick. */
-  _pickAndRun(element: number): void {
-    const ctx = this.modal_ctx
-
-    if (element < 0 || !ctx) {
-      this.modalEnd(true)
-      return
-    }
-
-    this.inputs.element.setValue(element)
-    this.modalEnd(false)
-    this.exec(ctx as unknown as ToolContext)
   }
 
   exec(ctx: ToolContext): void {
@@ -453,27 +442,99 @@ type UVPropInputs = {
   propIslandOnly: BoolProperty
 }
 
+/** The drag every UV transform shares, in UV space. */
+abstract class UVTransformHandler<Op extends UVTransformOpBase> extends ToolHandler<Op, ViewContext> {
+  protected startUV = new Vector2()
+  protected lastUV = new Vector2()
+  protected uv = new Vector2()
+  private _first = true
+
+  on_pointermove(e: PointerEvent): void {
+    const ctx = this.ctx!
+    const editor = this.op._editor(ctx)
+
+    if (!editor) {
+      this.end(true)
+      return
+    }
+
+    const local = editor.getLocalMouse(e, _tmp1)
+    this.uv.load(editor.unprojectUV(local[0], local[1], _tmp2))
+
+    if (this._first) {
+      this._first = false
+      this.startUV.load(this.uv)
+      this.lastUV.load(this.uv)
+      return
+    }
+
+    const td = this.op._transData(ctx)
+    if (td !== undefined && this.setInput(_tmp4.load(td.center as unknown as number[]))) {
+      this.apply()
+    }
+    this.lastUV.load(this.uv)
+
+    editor.flagRedraw()
+  }
+
+  on_pointerup(e: PointerEvent): void {
+    this.end(e.button === 2)
+  }
+
+  /** Turns the cursor's UV position into the op's input. False leaves the op as it is. */
+  protected abstract setInput(center: Vector2): boolean
+}
+
+class UVTranslateHandler extends UVTransformHandler<UVTranslateOp> {
+  protected setInput(): boolean {
+    this.inputs.offset.setValue(_tmp3.load(this.uv).sub(this.startUV))
+    return true
+  }
+}
+
+class UVScaleHandler extends UVTransformHandler<UVScaleOp> {
+  protected setInput(center: Vector2): boolean {
+    const from = this.startUV.vectorDistance(center)
+    if (from === 0) {
+      return false
+    }
+
+    const ratio = this.uv.vectorDistance(center) / from
+    this.inputs.scale.setValue([ratio, ratio])
+    return true
+  }
+}
+
+class UVRotateHandler extends UVTransformHandler<UVRotateOp> {
+  private angle = 0
+
+  /**
+   * Accumulated per move rather than taken as an absolute angle, so a drag
+   * past half a turn keeps winding instead of snapping back.
+   */
+  protected setInput(center: Vector2): boolean {
+    const v1 = _tmp3.load(this.lastUV).sub(center).normalize()
+    const v2 = new Vector2(this.uv).sub(center).normalize()
+
+    this.angle += Math.asin((v1[0] * v2[1] - v1[1] * v2[0]) * 0.999999)
+    this.inputs.rotation.setValue(this.angle)
+    return true
+  }
+}
+
 /**
- * The modal drag every UV transform shares.
- *
  * `_tdata` is gathered once and every `exec` recomputes from its `start`, so a
- * drag that fires `exec` on each move accumulates no rounding and one drag is
- * one undo step. It is dropped at `execPost` and at `modalEnd` so the gathered
+ * drag that applies on each move accumulates no rounding and one drag is one
+ * undo step. It is dropped at `execPost` and at `finish` so the gathered
  * arrays do not ride the undo stack; the snapshot that undo actually needs is
  * separate and covers only the handles that moved.
  */
 export abstract class UVTransformOpBase<Inputs extends PropertySlots = {}> extends UVOpBase<Inputs & UVPropInputs> {
-  start = new Vector2()
-  last = new Vector2()
-  mpos = new Vector2()
-  first = true
-
   _tdata?: UVTransData
   _coordUndo?: UVCoordSnapshot
 
   static tooldef(): ToolDef {
     return {
-      is_modal: true,
       inputs: ToolOp.inherit({
         propEnabled   : new BoolProperty(false),
         propRadius    : new FloatProperty(0.1, {range: [0.001, 10], base: 'none', display: 'none'}),
@@ -535,61 +596,10 @@ export abstract class UVTransformOpBase<Inputs extends PropertySlots = {}> exten
     return snap === undefined ? 0 : snap.handles.length * 4 + snap.uvs.length * 4
   }
 
-  modalStart(ctx: ViewContext) {
-    this.first = true
-    return super.modalStart(ctx)
-  }
-
-  modalEnd(wasCancelled: boolean) {
+  finish(ctx: ToolContext, cancelled: boolean): void {
     this._tdata = undefined
-    return super.modalEnd(wasCancelled)
+    super.finish(ctx, cancelled)
   }
-
-  on_pointermove(e: PointerEvent): void {
-    const ctx = this.modal_ctx
-    const editor = this._editor(ctx)
-
-    if (!ctx || !editor) {
-      this.modalEnd(true)
-      return
-    }
-
-    const local = editor.getLocalMouse(e, _tmp1)
-    const uv = editor.unprojectUV(local[0], local[1], _tmp2)
-
-    if (this.first) {
-      this.first = false
-      this.start.load(uv)
-      this.last.load(uv)
-      return
-    }
-
-    this.mpos.load(uv)
-    this.onDrag(ctx as unknown as ToolContext)
-    this.last.load(uv)
-
-    editor.flagRedraw()
-  }
-
-  on_pointerup(e: PointerEvent): void {
-    this.modalEnd(e.button === 2)
-  }
-
-  on_keydown(e: KeyboardEvent): void {
-    if (e.code === 'Escape') {
-      const ctx = this.modal_ctx
-
-      if (ctx && this._coordUndo !== undefined) {
-        this.undo(ctx as unknown as ToolContext)
-      }
-      this.modalEnd(true)
-      return
-    }
-    super.on_keydown(e)
-  }
-
-  /** Turn the cursor's UV position into this op's inputs, then run it. */
-  protected abstract onDrag(ctx: ToolContext): void
 
   execPost(ctx: ToolContext): void {
     this._tdata = undefined
@@ -602,16 +612,11 @@ export class UVTranslateOp extends UVTransformOpBase<{offset: Vec2Property}> {
     return {
       uiname  : 'Translate',
       toolpath: 'uveditor.translate',
-      is_modal: true,
+      modal   : UVTranslateHandler,
       inputs: ToolOp.inherit({
         offset: new Vec2Property(),
       }),
     }
-  }
-
-  protected onDrag(ctx: ToolContext): void {
-    this.inputs.offset.setValue(_tmp3.load(this.mpos).sub(this.start))
-    this.exec(ctx)
   }
 
   exec(ctx: ToolContext): void {
@@ -632,29 +637,11 @@ export class UVScaleOp extends UVTransformOpBase<{scale: Vec2Property}> {
     return {
       uiname  : 'Scale',
       toolpath: 'uveditor.scale',
-      is_modal: true,
+      modal   : UVScaleHandler,
       inputs: ToolOp.inherit({
         scale: new Vec2Property([1, 1]),
       }),
     }
-  }
-
-  protected onDrag(ctx: ToolContext): void {
-    const td = this._transData(ctx)
-    if (td === undefined) {
-      return
-    }
-
-    const center = _tmp4.load(td.center as unknown as number[])
-    const from = this.start.vectorDistance(center)
-
-    if (from === 0) {
-      return
-    }
-
-    const ratio = this.mpos.vectorDistance(center) / from
-    this.inputs.scale.setValue([ratio, ratio])
-    this.exec(ctx)
   }
 
   exec(ctx: ToolContext): void {
@@ -675,31 +662,11 @@ export class UVRotateOp extends UVTransformOpBase<{rotation: FloatProperty}> {
     return {
       uiname  : 'Rotate',
       toolpath: 'uveditor.rotate',
-      is_modal: true,
+      modal   : UVRotateHandler,
       inputs: ToolOp.inherit({
         rotation: new FloatProperty(0.0),
       }),
     }
-  }
-
-  /**
-   * Accumulated per move rather than taken as an absolute angle, so a drag
-   * past half a turn keeps winding instead of snapping back.
-   */
-  protected onDrag(ctx: ToolContext): void {
-    const td = this._transData(ctx)
-    if (td === undefined) {
-      return
-    }
-
-    const center = _tmp4.load(td.center as unknown as number[])
-    const v1 = _tmp3.load(this.last).sub(center).normalize()
-    const v2 = new Vector2(this.mpos).sub(center).normalize()
-
-    this.inputs.rotation.setValue(
-      this.inputs.rotation.getValue() + Math.asin((v1[0] * v2[1] - v1[1] * v2[0]) * 0.999999)
-    )
-    this.exec(ctx)
   }
 
   exec(ctx: ToolContext): void {

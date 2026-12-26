@@ -13,12 +13,11 @@ import {
   type ToolDef,
 } from '../../path.ux/scripts/pathux.js'
 import {Icons} from '../icon_enum.js'
-import {ModalFlags} from '../../core/modalflags.js'
 import {NodeEditorBase} from './NodeEditor.js'
 import type {ToolContext, ViewContext} from '../../core/context'
 import type {BlockLoader, DataBlock, DataRef} from '../../core/lib_api'
 import {Editor} from '../editor_base.js'
-import {NodeSocketElem} from './node_socket_ui.js'
+import {ConnectNodeHandler, NodeTranslateHandler} from './node_handlers.js'
 
 type AnyGraph = Graph<unknown>
 type AnyNode = Node
@@ -221,11 +220,8 @@ export class NodeGraphOp<
   }
 }
 
-/** Modal drag that moves the selected nodes by `offset` (graph UI space). */
+/** Moves the selected nodes by `offset` (graph UI space). */
 export class NodeTranslateOp extends NodeGraphOp<{offset: Vec2Property}> {
-  first = true
-  mpos = new Vector2()
-  start_mpos = new Vector2()
   start_positions?: {[graph_id: number]: Vector3}
 
   static tooldef() {
@@ -233,57 +229,11 @@ export class NodeTranslateOp extends NodeGraphOp<{offset: Vec2Property}> {
       toolpath: 'node.translate',
       uiname  : 'Translate (Node)',
       icon    : Icons.TRANSLATE,
-      is_modal: true,
+      modal   : NodeTranslateHandler,
       inputs: ToolOp.inherit({
         offset: new Vec2Property(),
       }),
     }
-  }
-
-  modalStart(ctx: ViewContext) {
-    ctx.setModalFlag(ModalFlags.TRANSFORMING)
-    return super.modalStart(ctx)
-  }
-
-  modalEnd(cancelled: boolean): void {
-    const ctx = this.modal_ctx!
-    super.modalEnd(cancelled)
-    ctx.clearModalFlag(ModalFlags.TRANSFORMING)
-
-    this.first = true
-    this.start_mpos = new Vector2()
-    this.mpos = new Vector2()
-    //this.last_mpos = new Vector2();
-
-    if (cancelled) {
-      this._apply(ctx, new Vector2())
-    }
-  }
-
-  on_pointermove(e: PointerEvent): void {
-    const ctx = this.modal_ctx!
-
-    const mpos = this.mpos
-    const ned = this.getNodeEditor(ctx)
-    if (ned === undefined) {
-      return
-    }
-    const scale = ned.velpan.scale
-
-    mpos[0] = e.pageX / scale[0]
-    mpos[1] = e.pageY / scale[1]
-
-    if (this.first) {
-      this.start_mpos.load(mpos)
-      this.first = false
-      return
-    }
-
-    const off = this.inputs.offset.getValue()
-    off.load(mpos).sub(this.start_mpos)
-
-    this.exec(ctx)
-    this.updateAllEditors(ctx)
   }
 
   _apply(ctx: ToolContext, offset: Vector2): void {
@@ -317,10 +267,6 @@ export class NodeTranslateOp extends NodeGraphOp<{offset: Vec2Property}> {
 
   exec(ctx: ToolContext): void {
     this._apply(ctx, this.inputs.offset.getValue())
-  }
-
-  on_pointerup(e: PointerEvent): void {
-    this.modalEnd(e.button !== 0)
   }
 }
 
@@ -394,9 +340,9 @@ export class AddNodeOp extends NodeGraphOp<
 ToolOp.register(AddNodeOp)
 
 /**
- * Modal op that wires sockets together: drag from sock1 and drop on a
- * compatible sock2. `disconnectSockID` lets a drag pull an existing input
- * connection loose before reconnecting it elsewhere.
+ * Wires sock1 to sock2. `disconnectSockID` names an input whose connection is
+ * pulled loose first; with no sock2 that is all the op does, which is how a drag
+ * dropped on empty space removes a connection.
  */
 export class ConnectNodeOp extends NodeGraphOp<{
   node1_id: IntProperty
@@ -405,11 +351,6 @@ export class ConnectNodeOp extends NodeGraphOp<{
   sock2_id: IntProperty
   disconnectSockID: IntProperty
 }> {
-  first = true
-  start_mpos = new Vector2()
-  mpos = new Vector2()
-  last_sock2?: NodeSocketElem
-
   static invoke(ctx: ViewContext, args: Record<string, unknown>): ConnectNodeOp {
     const tool = super.invoke(ctx, args) as ConnectNodeOp
 
@@ -441,120 +382,26 @@ export class ConnectNodeOp extends NodeGraphOp<{
       uiname     : 'Connect Sockets',
       icon       : -1,
       inputs: ToolOp.inherit({
-        node1_id: new IntProperty(-1),
-        sock1_id: new IntProperty(-1),
+        // ids name parts of one graph, so no later run starts from them
+        node1_id: new IntProperty(-1, {saveLastValue: false}),
+        sock1_id: new IntProperty(-1, {saveLastValue: false}),
 
-        node2_id: new IntProperty(-1),
-        sock2_id: new IntProperty(-1),
+        node2_id: new IntProperty(-1, {saveLastValue: false}),
+        sock2_id: new IntProperty(-1, {saveLastValue: false}),
 
         /*used for "dragging" connections between input sockets
           which of course requires that old connection be destroyed
          */
-        disconnectSockID: new IntProperty(-1),
+        disconnectSockID: new IntProperty(-1, {saveLastValue: false}),
       }),
-      is_modal   : true,
+      modal      : ConnectNodeHandler,
     }
   }
 
-  on_pointermove(e: PointerEvent): void {
-    const ctx = this.modal_ctx!
-
-    const graph = this.fetchGraph(ctx)
-    if (!graph) {
-      return
-    }
-
-    // note: reports an error notification to the user on failure
-    const ned = this.getNodeEditor(ctx)
-    if (ned === undefined) {
-      return
-    }
-
-    const mpos = this.mpos
-    mpos[0] = e.x
-    mpos[1] = e.y
-
-    const sock1 = graph.sock_idmap.get(this.inputs.sock1_id.getValue())
-
-    const uisock1 = sock1 ? ned.getUISocket(sock1) : undefined
-
-    this.resetTempGeom()
-
-    if (uisock1 === undefined || sock1 === undefined) {
-      return
-    }
-
-    const p = new Vector2(uisock1.getAbsPos(true))
-    ned.project(p, true)
-
-    this.makeTempLine(p, mpos, 'orange')
-
-    const p2 = ned.getLocalMouse(mpos[0], mpos[1])
-    //ned.unproject(p2, true)
-
-    this.inputs.sock2_id.setValue(-1)
-    this.inputs.node2_id.setValue(-1)
-
-    if (this.last_sock2?.isHighlight) {
-      this.last_sock2.isHighlight = false
-      this.last_sock2.setCSS()
-    }
-
-    const sock2 = ned.findSocket(p2[0], p2[1])
-
-    if (sock2 === undefined) {
-      return
-    }
-
-    this.last_sock2 = sock2
-    sock2.updateSocketRef()
-
-    let ok = sock2.socket !== sock1 && sock2.socket!.node !== sock1.node
-    ok = ok && sock2.socket!.socketType !== sock1.socketType
-
-    if (ok) {
-      this.inputs.sock2_id.setValue(sock2.socket!.graph_id)
-      this.inputs.node2_id.setValue(sock2.socket!.node.graph_id)
-
-      sock2.isHighlight = true
-      sock2.setCSS()
-    }
-  }
-
-  modalStart(ctx: ViewContext) {
-    const ret = super.modalStart(ctx)
-
-    this.execPre(ctx)
-    return ret
-  }
-
-  modalEnd(cancelled: boolean): void {
-    const ctx = this.modal_ctx!
-    super.modalEnd(cancelled)
-
+  finish(ctx: ToolContext, cancelled: boolean): void {
     if (!cancelled) {
-      this.exec(ctx)
-      this.getNodeEditor(ctx)?.rebuildAll()
+      this.getNodeEditor(ctx as ViewContext)?.rebuildAll()
       window.redraw_viewport()
-    }
-  }
-
-  on_pointerup(e: PointerEvent): void {
-    this.modalEnd(e.button != 0)
-  }
-
-  execPre(ctx: ToolContext): void {
-    super.execPre(ctx)
-
-    const graph = this.fetchGraph(ctx)
-    if (!graph) {
-      return
-    }
-    const remsock = graph.sock_idmap.get(this.inputs.disconnectSockID.getValue())
-
-    if (remsock !== undefined) {
-      remsock.disconnect()
-      graph.signalUI()
     }
   }
 
@@ -562,6 +409,16 @@ export class ConnectNodeOp extends NodeGraphOp<{
     const graph = this.fetchGraph(ctx)
     if (!graph) {
       return
+    }
+
+    const remsock = graph.sock_idmap.get(this.inputs.disconnectSockID.getValue())
+    if (remsock !== undefined) {
+      remsock.disconnect()
+      graph.signalUI()
+
+      if (this.inputs.sock2_id.getValue() < 0) {
+        return
+      }
     }
 
     const node1 = graph.node_idmap.get(this.inputs.node1_id.getValue())

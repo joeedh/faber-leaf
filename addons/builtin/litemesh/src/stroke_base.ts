@@ -21,6 +21,8 @@ import {
   EnumProperty,
   FloatProperty,
   Matrix4,
+  TempGeometry,
+  ToolHandler,
   ToolOp,
   ToolPropertyBase,
   Vector2,
@@ -42,7 +44,6 @@ import {
 } from '../../../../scripts/brush/index'
 import {ProceduralTex} from '../../../../scripts/texture/proceduralTex'
 import {enumValues} from '../../../../scripts/util/enum-utils.js'
-import * as util from '../../../../scripts/util/util.js'
 import {DataRef, DataRefProperty} from '../../../../scripts/core/lib_api.js'
 import type {BlockLoader, BlockLoaderAddUser} from '../../../../scripts/core/lib_api.js'
 import type {ToolContext, ViewContext} from '../../../../scripts/core/context.js'
@@ -707,6 +708,86 @@ export abstract class PaintToolModeBase extends ToolMode {
  * Interactive brush-radius drag (`F`). Screen-space geometry throughout: the
  * pivot is placed one current-radius away from the cursor and the radius scales
  * by the ratio of cursor-to-pivot distances, so the brush tracks the pointer.
+ */
+class SetBrushRadiusHandler extends TempGeometry(ToolHandler<SetBrushRadius, ViewContext>) {
+  last_mpos = new Vector2()
+  mpos = new Vector2()
+  cent_mpos = new Vector2()
+  first = true
+  radius = 0
+
+  on_pointermove(e: PointerEvent): void {
+    const mpos = this.mpos
+    mpos[0] = e.x
+    mpos[1] = e.y
+
+    const ctx = this.ctx!
+    const brush = ctx.datalib.get(this.inputs.brush.getValue())
+    if (!brush) {
+      return
+    }
+
+    if (this.first) {
+      this.first = false
+      this.radius = this.op.currentRadius(ctx, brush)
+
+      // Screen-space pivot, so a WORLD-unit radius has to be converted first.
+      const screenRadius = this.op.toScreenRadius(ctx, brush, brush.radius)
+      this.cent_mpos.load(mpos).subScalar(screenRadius / devicePixelRatio / Math.sqrt(2.0))
+
+      this.last_mpos.load(mpos)
+      return
+    }
+
+    const l1 = mpos.vectorDistance(this.cent_mpos)
+    const l2 = this.last_mpos.vectorDistance(this.cent_mpos)
+
+    if (l2 === 0.0 || l1 === 0.0) {
+      return
+    }
+
+    this.resetTempGeom()
+    this.makeTempLine(this.cent_mpos, mpos, 'rgba(25,25,25,0.25)')
+
+    const toolmode = ctx.toolmode
+    if (toolmode instanceof PaintToolModeBase) {
+      toolmode.mpos.load(this.cent_mpos)
+    }
+
+    this.radius *= l1 / l2
+    this.last_mpos.load(mpos)
+
+    this.inputs.radius.setValue(this.radius)
+    this.apply()
+
+    window.redraw_viewport_p(false).then(() => {
+      // XXX find less hackish way of getting brush to draw
+      // since drawBrush by default hides it in modal toolops
+      const drawToolmode = ctx.toolmode
+      if (ctx.view3d && drawToolmode instanceof PaintToolModeBase) {
+        drawToolmode.drawBrush(ctx.view3d, true)
+      }
+    })
+  }
+
+  on_pointerup(_e: PointerEvent): void {
+    this.end()
+  }
+
+  /** Every key that ends the drag keeps the radius it reached. */
+  on_keydown(e: KeyboardEvent): void {
+    switch (e.keyCode) {
+      case keymap['Escape']:
+      case keymap['Enter']:
+      case keymap['Space']:
+        this.end()
+        break
+    }
+  }
+}
+
+/**
+ * Sets the brush radius, dragged by {@link SetBrushRadiusHandler}.
  *
  * Geometry-agnostic — it only needs a `PaintToolModeBase` and its brush, which
  * is why it lives here rather than with any one toolmode.
@@ -716,25 +797,7 @@ export class SetBrushRadius extends ToolOp<
   {},
   ToolContext
 > {
-  last_mpos: Vector2
-  mpos: Vector2
-  start_mpos: Vector2
-  cent_mpos: Vector2
-  first: boolean
   _undo: {radius?: number; sharedMode?: number; brushref?: DataRef} | undefined
-  rand: util.MersenneRandom
-
-  constructor() {
-    super()
-
-    this.rand = new util.MersenneRandom()
-
-    this.last_mpos = new Vector2()
-    this.mpos = new Vector2()
-    this.start_mpos = new Vector2()
-    this.cent_mpos = new Vector2()
-    this.first = true
-  }
 
   static canRun(ctx: ToolContext): boolean {
     return ctx.toolmode instanceof PaintToolModeBase
@@ -748,7 +811,7 @@ export class SetBrushRadius extends ToolOp<
         radius: new FloatProperty(15.0),
         brush : new DataRefProperty(SculptBrush),
       },
-      is_modal: true,
+      modal   : SetBrushRadiusHandler,
     }
   }
 
@@ -777,80 +840,10 @@ export class SetBrushRadius extends ToolOp<
     return tool
   }
 
-  modalStart(ctx: any): any {
-    this.rand.seed(0)
-    this.first = true
-
-    return super.modalStart(ctx)
-  }
-
-  on_pointermove(e: PointerEvent): void {
-    const mpos = this.mpos
-
-    mpos[0] = e.x
-    mpos[1] = e.y
-
-    const ctx = this.modal_ctx!
-
-    const brush = ctx.datalib.get(this.inputs.brush.getValue())
-    if (!brush) {
-      return
-    }
-
-    if (this.first) {
-      this.first = false
-      // Screen-space pivot, so a WORLD-unit radius has to be converted first.
-      const screenRadius = this._toScreenRadius(ctx, brush, brush.radius)
-      this.cent_mpos.load(mpos).subScalar(screenRadius / devicePixelRatio / Math.sqrt(2.0))
-
-      this.start_mpos.load(mpos)
-      this.last_mpos.load(mpos)
-      return
-    }
-
-    const l1 = mpos.vectorDistance(this.cent_mpos)
-    const l2 = this.last_mpos.vectorDistance(this.cent_mpos)
-
-    if (l2 === 0.0 || l1 === 0.0) {
-      return
-    }
-
-    this.resetTempGeom()
-    this.makeTempLine(this.cent_mpos, this.mpos, 'rgba(25,25,25,0.25)')
-
-    const toolmode = ctx.toolmode
-    if (toolmode instanceof PaintToolModeBase) {
-      toolmode.mpos.load(this.cent_mpos)
-    }
-
-    const ratio = l1 / l2
-    let radius: number
-
-    if (brush.flag & BrushFlags.SHARED_SIZE) {
-      const paintmode = this._paintToolMode(ctx)
-      radius = paintmode ? paintmode.sharedRadiusFor(brush.radiusMode) : brush.radius
-    } else {
-      radius = brush.radius
-    }
-
-    radius *= ratio
-
-    this.last_mpos.load(mpos)
-    this.inputs.radius.setValue(radius)
-
-    this.exec(ctx)
-    window.redraw_viewport_p(false).then(() => {
-      // XXX find less hackish way of getting brush to draw
-      // since drawBrush by default hides it in modal toolops
-      const drawToolmode = ctx.toolmode
-      if (ctx.view3d && drawToolmode instanceof PaintToolModeBase) {
-        drawToolmode.drawBrush(ctx.view3d, true)
-      }
-    })
-  }
-
-  on_pointerup(e: PointerEvent): void {
-    this.modalEnd(false)
+  /** The radius `exec` overwrites, in the brush's own unit. */
+  currentRadius(ctx: ToolContext, brush: SculptBrush): number {
+    const toolmode = brush.flag & BrushFlags.SHARED_SIZE ? this._paintToolMode(ctx) : undefined
+    return toolmode ? toolmode.sharedRadiusFor(brush.radiusMode) : brush.radius
   }
 
   /** SHARED_SIZE stores the radius on the paint toolmode instead of the brush, and
@@ -861,10 +854,10 @@ export class SetBrushRadius extends ToolOp<
     return toolmode instanceof PaintToolModeBase ? toolmode : undefined
   }
 
-  /** Convert `radius` (in the brush's own unit) to screen pixels — this modal's
+  /** Convert `radius` (in the brush's own unit) to screen pixels — the drag's
    * geometry is screen-space. A WORLD-unit radius converts through the last
    * dab's world-units-per-pixel; before any dab that factor is unknown. */
-  private _toScreenRadius(ctx: ToolContext, brush: SculptBrush, radius: number): number {
+  toScreenRadius(ctx: ToolContext, brush: SculptBrush, radius: number): number {
     const toolmode = this._paintToolMode(ctx)
     if (brush.radiusMode !== BrushRadiusModes.WORLD || !toolmode || toolmode.lastScreenRadius <= 0) {
       return radius
@@ -925,16 +918,6 @@ export class SetBrushRadius extends ToolOp<
       }
     } else {
       brush.radius = undo.radius
-    }
-  }
-
-  on_keydown(e: KeyboardEvent): void {
-    switch (e.keyCode) {
-      case keymap['Escape']:
-      case keymap['Enter']:
-      case keymap['Space']:
-        this.modalEnd(false)
-        break
     }
   }
 }

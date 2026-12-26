@@ -8,14 +8,15 @@
  * a snapshot stays meaningful; `calcUndoMem` reports the real byte count rather
  * than zero.
  *
- * Modal ops call `exec` themselves when the interaction commits — the toolstack
- * does not call it for them — which is also what makes redo work, since redo is
- * `undoPre` + `exec`.
+ * An interactive op is driven by a handler that writes its inputs and applies it.
+ * `exec` does the whole selection without the pointer, which is also what makes
+ * redo work, since redo is `undoPre` + `exec`.
  */
 
 import type {FindNearestRet, SceneObject, ToolContext, View3D, ViewContext} from '@framework/api'
 import {ElementDomain, Icons, InvalidationKind, SelMask, SelToolModes} from '@framework/api'
-import {BoolProperty, EnumProperty, FloatProperty, PropertySlots, ToolOp, Vector2} from '@framework/pathux'
+import {BoolProperty, EnumProperty, FloatProperty, PropertySlots, ToolHandler, ToolOp, Vector2} from '@framework/pathux'
+import type {GestureStart, ToolOpAny} from '@framework/pathux'
 
 import {Domain} from './attrs.js'
 import {ELEM_NONE} from './elem_array.js'
@@ -166,46 +167,35 @@ export class SelectAllLeafMeshOp extends LeafMeshSelectOpBase<{mode: EnumPropert
   }
 }
 
-/**
- * Box select. The rubber band is drawn live; the selection itself is applied in
- * `exec`, once, when the drag commits — so redo replays it without the pointer.
- */
-export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
-  mode: EnumProperty
-  x1: FloatProperty
-  y1: FloatProperty
-  x2: FloatProperty
-  y2: FloatProperty
-}> {
-  mdown = false
+/** The base of the selection gestures. Escape cancels one, and no other key does anything. */
+abstract class SelectHandler<Op extends ToolOpAny> extends ToolHandler<Op, ViewContext> {
+  protected get view3d(): (SelModalView3D & View3D) | undefined {
+    return (this.ctx as unknown as SelModalCtx | undefined)?.view3d
+  }
 
-  static tooldef() {
-    return {
-      toolpath: 'leafmesh.select_box',
-      uiname  : 'Box Select',
-      icon    : Icons.SELECT_BOX,
-      is_modal: true,
-      inputs: {
-        mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
-        x1  : new FloatProperty(0).private(),
-        y1  : new FloatProperty(0).private(),
-        x2  : new FloatProperty(0).private(),
-        y2  : new FloatProperty(0).private(),
-      },
+  end(cancelled = false): void {
+    this.view3d?.overdraw?.clear()
+    super.end(cancelled)
+  }
+
+  on_keydown(e: KeyboardEvent): void {
+    if (e.code === 'Escape') {
+      this.end(true)
     }
   }
+}
 
-  _ctx(): SelModalCtx | undefined {
-    return this.modal_ctx as unknown as SelModalCtx | undefined
-  }
+/** Drags the rectangle of a {@link SelectBoxLeafMeshOp}. */
+class SelectBoxHandler extends SelectHandler<SelectBoxLeafMeshOp> {
+  mdown = false
 
   on_pointerdown(e: PointerEvent): void {
-    const view3d = this._ctx()?.view3d
+    const view3d = this.view3d
     if (view3d === undefined) {
       return
     }
     if (e.button === 2) {
-      this.modalEnd(true)
+      this.end(true)
       return
     }
 
@@ -220,7 +210,7 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
   }
 
   on_pointermove(e: PointerEvent): void {
-    const view3d = this._ctx()?.view3d
+    const view3d = this.view3d
     if (!this.mdown || view3d === undefined) {
       return
     }
@@ -232,25 +222,10 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
   }
 
   on_pointerup(_e: PointerEvent): void {
-    const ctx = this._ctx()
-    if (this.mdown && ctx !== undefined) {
-      this.exec(ctx as unknown as ToolContext)
+    if (this.mdown) {
+      this.apply()
     }
-
-    this.mdown = false
-    ctx?.view3d?.overdraw?.clear()
-    this.modalEnd(false)
-  }
-
-  on_keydown(e: KeyboardEvent): void {
-    if (e.code === 'Escape') {
-      this.on_cancel()
-    }
-  }
-
-  on_cancel(): void {
-    this._ctx()?.view3d?.overdraw?.clear()
-    this.modalEnd(true)
+    this.end()
   }
 
   private _drawRect(view3d: SelModalView3D): void {
@@ -269,6 +244,34 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
     overdraw.line([bx, ay], [bx, by], 'white')
     overdraw.line([bx, by], [ax, by], 'white')
     overdraw.line([ax, by], [ax, ay], 'white')
+  }
+}
+
+/**
+ * Box select. The rubber band is drawn live; the selection itself is applied in
+ * `exec`, once, when the drag commits — so redo replays it without the pointer.
+ */
+export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
+  mode: EnumProperty
+  x1: FloatProperty
+  y1: FloatProperty
+  x2: FloatProperty
+  y2: FloatProperty
+}> {
+  static tooldef() {
+    return {
+      toolpath: 'leafmesh.select_box',
+      uiname  : 'Box Select',
+      icon    : Icons.SELECT_BOX,
+      modal   : SelectBoxHandler,
+      inputs: {
+        mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
+        x1  : new FloatProperty(0).private(),
+        y1  : new FloatProperty(0).private(),
+        x2  : new FloatProperty(0).private(),
+        y2  : new FloatProperty(0).private(),
+      },
+    }
   }
 
   exec(ctx: ToolContext): void {
@@ -294,83 +297,64 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
   }
 }
 
-/**
- * Circle/brush select. The drag paints selection live, and every element it
- * touched is re-applied by `exec` on commit so that one drag is one undo step.
- */
-export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
-  radius: FloatProperty
-  mode: EnumProperty
-}> {
+/** Paints a selection with a circle, while the button is held. */
+class SelectCircleHandler extends SelectHandler<SelectCircleLeafMeshOp> {
   mdown = false
-  /** Everything the brush touched this drag, keyed by domain. */
-  private _touched = new Map<SelectDomain, Set<number>>()
+  /** What each element touched so far was last set to, by domain. */
+  private _touched = new Map<SelectDomain, Map<number, SelectAction>>()
 
-  static tooldef() {
-    return {
-      toolpath: 'leafmesh.select_circle',
-      uiname  : 'Circle Select',
-      icon    : Icons.CIRCLE_SEL,
-      is_modal: true,
-      inputs: {
-        radius: new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
-        mode  : new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
-      },
+  start(ctx: ViewContext, how?: GestureStart) {
+    if (this.ended) {
+      return
     }
-  }
-
-  _ctx(): SelModalCtx | undefined {
-    return this.modal_ctx as unknown as SelModalCtx | undefined
-  }
-
-  modalStart(ctx: ViewContext) {
-    this.mdown = false
-    this._touched.clear()
 
     const radius = (ctx as unknown as SelModalCtx).toolmode?.selectRadius
     if (radius) {
       this.inputs.radius.setValue(radius)
     }
-    return super.modalStart(ctx)
+    super.start(ctx, how)
   }
 
   private _stamp(e: PointerEvent): void {
-    const ctx = this._ctx()
-    const data = ctx === undefined ? undefined : this._getData(ctx as unknown as ToolContext)
-    if (ctx?.view3d === undefined || ctx.object === undefined || data === undefined) {
+    const ctx = this.ctx!
+    const {view3d, object} = ctx as unknown as SelModalCtx
+    const data = this.op._getData(ctx)
+    if (view3d === undefined || object === undefined || data === undefined) {
       return
     }
 
-    const m = ctx.view3d.getLocalMouse(e.x, e.y)
-    const mask = this._domains(ctx as unknown as ToolContext).reduce((acc, d) => acc | domainToMask(d), 0)
-    const hit = data.castScreenCircle(
-      ctx as unknown as ViewContext,
-      ctx.view3d,
-      ctx.object,
-      mask,
-      new Vector2([m[0], m[1]]),
-      this.inputs.radius.getValue()
-    )
+    const m = view3d.getLocalMouse(e.x, e.y)
+    const mask = this.op._domains(ctx).reduce((acc, d) => acc | domainToMask(d), 0)
+    const mpos = new Vector2([m[0], m[1]])
+    const hit = data.castScreenCircle(ctx, view3d, object, mask, mpos, this.inputs.radius.getValue())
 
-    this.inputs.mode.setValue(e.shiftKey ? SelToolModes.SUB : SelToolModes.ADD)
     const action: SelectAction = e.shiftKey ? 'sub' : 'add'
+    const elems = (hit.elements as LeafMeshPickElem[]).filter((elem) => this._touch(elem, action))
 
-    for (const elem of hit.elements as LeafMeshPickElem[]) {
-      const domain = PICK_DOMAIN[elem.type]
-      let set = this._touched.get(domain)
-      if (set === undefined) {
-        set = new Set()
-        this._touched.set(domain, set)
-      }
-      set.add(elem.index)
+    if (elems.length > 0) {
+      this.op.stamps.push({elems, action})
+      this.apply()
+    }
+  }
+
+  /** Whether `action` changes what the drag last did to `elem`. */
+  private _touch(elem: LeafMeshPickElem, action: SelectAction): boolean {
+    const domain = PICK_DOMAIN[elem.type]
+    let touched = this._touched.get(domain)
+    if (touched === undefined) {
+      touched = new Map()
+      this._touched.set(domain, touched)
     }
 
-    applyPicks(data, hit.elements as LeafMeshPickElem[], action)
-    this._refresh(data)
+    if (touched.get(elem.index) === action) {
+      return false
+    }
+    touched.set(elem.index, action)
+    return true
   }
 
   private _drawCircle(e: PointerEvent): void {
-    const view3d = this._ctx()?.view3d
+    const view3d = this.view3d
     const overdraw = view3d?.overdraw
     if (view3d === undefined || !overdraw) {
       return
@@ -383,7 +367,7 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
 
   on_pointerdown(e: PointerEvent): void {
     if (e.button === 2) {
-      this._commit()
+      this.end()
       return
     }
     this.mdown = true
@@ -403,45 +387,83 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
 
   on_keydown(e: KeyboardEvent): void {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      this._commit()
-    } else if (e.code === 'Escape') {
-      this.on_cancel()
+      this.end()
+    } else {
+      super.on_keydown(e)
+    }
+  }
+}
+
+/**
+ * Circle/brush select. The drag records a stamp for every change it makes, and
+ * `exec` replays them all, so one drag is one undo step.
+ */
+export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{radius: FloatProperty}> {
+  /** What the drag selected and deselected, in order. */
+  stamps: {elems: LeafMeshPickElem[]; action: SelectAction}[] = []
+  private _applied = 0
+
+  static tooldef() {
+    return {
+      toolpath: 'leafmesh.select_circle',
+      uiname  : 'Circle Select',
+      icon    : Icons.CIRCLE_SEL,
+      modal   : SelectCircleHandler,
+      inputs: {
+        radius: new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
+      },
     }
   }
 
-  on_cancel(): void {
-    this._ctx()?.view3d?.overdraw?.clear()
-    this.modalEnd(true)
+  undoPre(ctx: ToolContext): void {
+    super.undoPre(ctx)
+    this._applied = 0
   }
 
-  private _commit(): void {
-    const ctx = this._ctx()
-    if (ctx !== undefined) {
-      this.exec(ctx as unknown as ToolContext)
-    }
-
-    ctx?.view3d?.overdraw?.clear()
-    this.modalEnd(false)
-  }
-
-  exec(ctx: ToolContext): void {
+  /** Applies only the stamps added since the last run. */
+  reexec(ctx: ToolContext): void {
     const data = this._getData(ctx)
     if (data === undefined) {
       return
     }
 
-    const action: SelectAction = this.inputs.mode.getValue() === SelToolModes.SUB ? 'sub' : 'add'
-    for (const [domain, handles] of this._touched) {
-      applySelection(data.mesh, domain, handles, action)
+    for (; this._applied < this.stamps.length; this._applied++) {
+      const {elems, action} = this.stamps[this._applied]
+      applyPicks(data, elems, action)
     }
     this._refresh(data)
+  }
+
+  exec(ctx: ToolContext): void {
+    this._applied = 0
+    this.reexec(ctx)
+  }
+}
+
+/** Waits for the click of a {@link SelectNearestLeafMeshOp}. */
+class SelectNearestHandler extends SelectHandler<SelectNearestLeafMeshOp> {
+  on_pointerdown(e: PointerEvent): void {
+    const view3d = this.view3d
+    if (view3d === undefined) {
+      this.end(true)
+      return
+    }
+
+    const m = view3d.getLocalMouse(e.x, e.y)
+    this.inputs.x.setValue(m[0])
+    this.inputs.y.setValue(m[1])
+    this.inputs.useXY.setValue(true)
+    this.inputs.toggle.setValue(e.shiftKey)
+
+    this.apply()
+    this.end()
   }
 }
 
 /**
  * Click select: plain click replaces, shift toggles, and the picked element
- * becomes active. Modal only so that the toolmode can hand it a live pointer;
- * a scripted caller sets `x`/`y`/`useXY` and runs it non-modally.
+ * becomes active. A caller that already has the position sets `x`/`y`/`useXY`
+ * and runs it non-modally.
  */
 export class SelectNearestLeafMeshOp extends LeafMeshSelectOpBase<{
   toggle: BoolProperty
@@ -454,41 +476,13 @@ export class SelectNearestLeafMeshOp extends LeafMeshSelectOpBase<{
       toolpath: 'leafmesh.select_nearest',
       uiname  : 'Select',
       icon    : Icons.CURSOR_ARROW,
-      is_modal: true,
+      modal   : SelectNearestHandler,
       inputs: {
         toggle: new BoolProperty(false).private(),
         x     : new FloatProperty(0).private(),
         y     : new FloatProperty(0).private(),
         useXY : new BoolProperty(false).private(),
       },
-    }
-  }
-
-  _ctx(): SelModalCtx | undefined {
-    return this.modal_ctx as unknown as SelModalCtx | undefined
-  }
-
-  on_pointerdown(e: PointerEvent): void {
-    const ctx = this._ctx()
-    const view3d = ctx?.view3d
-    if (ctx === undefined || view3d === undefined) {
-      this.modalEnd(true)
-      return
-    }
-
-    const m = view3d.getLocalMouse(e.x, e.y)
-    this.inputs.x.setValue(m[0])
-    this.inputs.y.setValue(m[1])
-    this.inputs.useXY.setValue(true)
-    this.inputs.toggle.setValue(e.shiftKey)
-
-    this.exec(ctx as unknown as ToolContext)
-    this.modalEnd(false)
-  }
-
-  on_keydown(e: KeyboardEvent): void {
-    if (e.code === 'Escape') {
-      this.modalEnd(true)
     }
   }
 

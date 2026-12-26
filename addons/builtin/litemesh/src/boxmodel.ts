@@ -25,7 +25,8 @@ import {Icons} from '../../../../scripts/editors/icon_enum.js'
 import {SelMask, normalizeSelMask, selMaskToNames} from '../../../../scripts/core/select_types.js'
 import type {ViewContext} from '../../../../scripts/core/context'
 import type {StructReader} from '../../../../scripts/path.ux/scripts/util/nstructjs'
-import {SelectLoopLiteMeshOp, SelectNearestLiteMeshOp, localRay} from './litemesh_modeling_ops'
+import {SelectLoopLiteMeshOp, SelectNearestLiteMeshOp} from './litemesh_modeling_ops'
+import {localRay} from './pick_ray'
 import {LiteMesh} from './litemesh'
 
 export class BoxModelToolMode extends ToolMode {

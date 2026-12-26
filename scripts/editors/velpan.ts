@@ -1,5 +1,5 @@
 import {Matrix4, Vector2} from '../util/vectormath.js'
-import {StringProperty, nstructjs, ToolOp, UndoFlags} from '../path.ux/scripts/pathux.js'
+import {StringProperty, nstructjs, ToolHandler, ToolOp, UndoFlags} from '../path.ux/scripts/pathux.js'
 import * as util from '../util/util.js'
 import type {ToolContext} from '../core/context'
 import type {StructReader} from '../path.ux/scripts/util/nstructjs'
@@ -206,12 +206,8 @@ VelPan {
 }
 nstructjs.register(VelPan)
 
-/**
- * Modal drag-to-pan tool for any `VelPan`. `velpanPath` is a data-API path to
- * the target VelPan; the drag updates its `pos` and seeds `vel` so the view
- * keeps gliding (inertia) after release.
- */
-export class VelPanPanOp extends ToolOp<{velpanPath: StringProperty}, {}, ToolContext> {
+/** The drag of a {@link VelPanPanOp}. It moves the view itself, which is not undoable. */
+export class VelPanPanHandler extends ToolHandler<VelPanPanOp, ToolContext> {
   start_pan = new Vector2()
   first = true
   last_mpos = new Vector2()
@@ -220,28 +216,13 @@ export class VelPanPanOp extends ToolOp<{velpanPath: StringProperty}, {}, ToolCo
   last_time = 0
   _temps = util.cachering.fromConstructor<Vector2>(Vector2, 16)
 
-  static tooldef() {
-    return {
-      uiname     : 'Pan (2d)',
-      description: 'Pan 2d window',
-      toolpath   : 'velpan.pan',
-      undoflag   : UndoFlags.NO_UNDO,
-      is_modal   : true,
-      icon       : -1,
-
-      inputs: {
-        velpanPath: new StringProperty(),
-      },
-    }
-  }
-
   on_pointermove(e: PointerEvent): void {
-    const ctx = this.modal_ctx!
+    const ctx = this.ctx!
     const path = this.inputs.velpanPath.getValue()
     const velpan = ctx.api.getValue<VelPan>(ctx, path)
 
     if (velpan === undefined) {
-      this.modalEnd(false)
+      this.end()
       throw new Error('bad velpan path ' + path + '.')
     }
 
@@ -284,12 +265,34 @@ export class VelPanPanOp extends ToolOp<{velpanPath: StringProperty}, {}, ToolCo
   }
 
   on_pointerup(_e: PointerEvent): void {
-    const ctx = this.modal_ctx!
-    this.modalEnd(false)
-
+    const ctx = this.ctx!
     const path = this.inputs.velpanPath.getValue()
     const velpan = ctx.api.getValue<VelPan>(ctx, path)
+
+    this.end()
     velpan?.startVelocity()
+  }
+}
+
+/**
+ * Drag-to-pan tool for any `VelPan`. `velpanPath` is a data-API path to
+ * the target VelPan; the drag updates its `pos` and seeds `vel` so the view
+ * keeps gliding (inertia) after release.
+ */
+export class VelPanPanOp extends ToolOp<{velpanPath: StringProperty}, {}, ToolContext> {
+  static tooldef() {
+    return {
+      uiname     : 'Pan (2d)',
+      description: 'Pan 2d window',
+      toolpath   : 'velpan.pan',
+      undoflag   : UndoFlags.NO_UNDO,
+      modal      : VelPanPanHandler,
+      icon       : -1,
+
+      inputs: {
+        velpanPath: new StringProperty(),
+      },
+    }
   }
 }
 

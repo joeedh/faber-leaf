@@ -70,7 +70,7 @@ export class NativeStrokeDriver implements IBrushStrokeDriver {
   }
 
   /** Release the bound object (WASM only; native GC-finalizes its wrapper).
-   * Idempotent — modalEnd can run more than once per stroke. */
+   * Idempotent — a stroke can be ended more than once. */
   destroy(): void {
     if (this.destroyed) {
       return

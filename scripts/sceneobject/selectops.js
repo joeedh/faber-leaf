@@ -1,5 +1,5 @@
 import {Vector2} from '../util/vectormath.js'
-import {IntProperty, BoolProperty, EnumProperty, ToolOp, ListProperty} from '../path.ux/scripts/pathux.js'
+import {IntProperty, BoolProperty, EnumProperty, ToolHandler, ToolOp, ListProperty} from '../path.ux/scripts/pathux.js'
 import {ObjectFlags} from './sceneobject.js'
 
 import {SelMask, SelToolModes, SelOneToolModes} from '../core/select_types.js'
@@ -185,68 +185,43 @@ export class ObjectToggleSelectOp extends ObjectSelectOpBase {
 
 ToolOp.register(ObjectToggleSelectOp)
 
-export class ObjectBoxSelectOp extends ObjectSelectOpBase {
-  constructor() {
-    super()
+/** Drags the rectangle of an {@link ObjectBoxSelectOp}. */
+class ObjectBoxSelectHandler extends ToolHandler {
+  mdown = false
+  startPos = new Vector2()
+  endPos = new Vector2()
 
-    this.mdown = false
-    this.start = new Vector2()
-    this.end = new Vector2()
+  end(cancelled = false) {
+    this.ctx?.view3d.overdraw?.clear()
+    super.end(cancelled)
   }
 
-  static tooldef() {
-    return {
-      uiname  : 'Box Select (Object)',
-      name    : 'object_box_select',
-      toolpath: 'object.select_box',
-      icon    : -1,
-      is_modal: true,
-      inputs: ToolOp.inherit({
-        mode     : new EnumProperty('ADD', {enum: SelToolModes}),
-        objectIds: new ListProperty(new IntProperty()).private(),
-      }),
-    }
-  }
+  on_pointerdown(e) {
+    let mpos = this.ctx.view3d.getLocalMouse(e.x, e.y)
 
-  on_mousedown(e) {
-    let view3d = this.modal_ctx.view3d
-    let mpos = view3d.getLocalMouse(e.x, e.y)
-
-    this.start.load(mpos)
-    this.end.load(mpos)
+    this.startPos.load(mpos)
+    this.endPos.load(mpos)
     this.mdown = true
   }
 
-  on_mousemove(e) {
+  on_pointermove(e) {
     if (!this.mdown) {
       return
     }
 
-    let view3d = this.modal_ctx.view3d
-    this.end.load(view3d.getLocalMouse(e.x, e.y))
+    let view3d = this.ctx.view3d
+    this.endPos.load(view3d.getLocalMouse(e.x, e.y))
     this._drawRect(view3d)
   }
 
-  on_mouseup(e) {
-    let view3d = this.modal_ctx.view3d
-
+  on_pointerup(e) {
     if (this.mdown) {
-      this.end.load(view3d.getLocalMouse(e.x, e.y))
-      this.sample(this.modal_ctx)
+      this.endPos.load(this.ctx.view3d.getLocalMouse(e.x, e.y))
+      this.sample()
+      this.apply()
     }
 
-    this.mdown = false
-
-    if (view3d.overdraw) {
-      view3d.overdraw.clear()
-    }
-
-    this.modalEnd(false)
-  }
-
-  on_cancel() {
-    this.modal_ctx.view3d.overdraw?.clear()
-    this.modalEnd(true)
+    this.end()
   }
 
   _drawRect(view3d) {
@@ -256,8 +231,8 @@ export class ObjectBoxSelectOp extends ObjectSelectOpBase {
 
     view3d.overdraw.clear()
 
-    let a = this.start
-    let b = this.end
+    let a = this.startPos
+    let b = this.endPos
     let color = 'white'
 
     let p1 = [a[0], a[1]]
@@ -271,11 +246,13 @@ export class ObjectBoxSelectOp extends ObjectSelectOpBase {
     view3d.overdraw.line(p4, p1, color)
   }
 
-  sample(ctx) {
+  /** Puts the objects in the rectangle in the op's inputs. */
+  sample() {
+    let ctx = this.ctx
     let view3d = ctx.view3d
 
-    let min = new Vector2([Math.min(this.start[0], this.end[0]), Math.min(this.start[1], this.end[1])])
-    let max = new Vector2([Math.max(this.start[0], this.end[0]), Math.max(this.start[1], this.end[1])])
+    let min = new Vector2([Math.min(this.startPos[0], this.endPos[0]), Math.min(this.startPos[1], this.endPos[1])])
+    let max = new Vector2([Math.max(this.startPos[0], this.endPos[0]), Math.max(this.startPos[1], this.endPos[1])])
 
     let selmask = ctx.selectMask || SelMask.OBJECT
     let prop = this.inputs.objectIds
@@ -290,8 +267,22 @@ export class ObjectBoxSelectOp extends ObjectSelectOpBase {
         prop.push(ob.lib_id)
       }
     }
+  }
+}
 
-    this.exec(ctx)
+export class ObjectBoxSelectOp extends ObjectSelectOpBase {
+  static tooldef() {
+    return {
+      uiname  : 'Box Select (Object)',
+      name    : 'object_box_select',
+      toolpath: 'object.select_box',
+      icon    : -1,
+      modal   : ObjectBoxSelectHandler,
+      inputs: ToolOp.inherit({
+        mode     : new EnumProperty('ADD', {enum: SelToolModes}),
+        objectIds: new ListProperty(new IntProperty()).private(),
+      }),
+    }
   }
 
   exec(ctx) {

@@ -29,7 +29,7 @@ segment is previewed as a hover line from the last committed vertex to the verte
 under the cursor. `Enter` / right-click finishes (one undo step for the whole
 chain); `Esc` cancels.
 
-- **Drawlines are cleared on finish *and* cancel** (`modalEnd` →
+- **Drawlines are cleared on finish *and* cancel** (the handler's `end` →
   `view3d.resetDrawLines`): once committed, the persistent feature overlay (below)
   carries the marks, so the transient preview lines would otherwise double-draw.
 - **Snap-to-feature-vertex.** During preview the endpoint snaps to an existing

@@ -1,4 +1,4 @@
-import {ToolOp, StringProperty} from '../path.ux/scripts/pathux.js'
+import {ToolOp, StringProperty, UndoFlags} from '../path.ux/scripts/pathux.js'
 import {DataRefProperty} from '../core/lib_api.js'
 import {ImageBlock, ImageTypes} from './image.js'
 import * as platform from '../core/platform.js'
@@ -27,26 +27,19 @@ export class ImageOp extends ToolOp {
   }
 }
 
-export class LoadImageOp extends ImageOp {
+/** Asks for a file, then runs {@link LoadImageOp} on it. */
+export class OpenImageOp extends ImageOp {
   static tooldef() {
     return {
       uiname  : 'Open Image',
       toolpath: 'image.open',
-      inputs: ToolOp.inherit({
-        fileName: new StringProperty('unnamed'),
-        dataURL : new StringProperty(),
-      }),
-      outputs: ToolOp.inherit({
-        image: new DataRefProperty(ImageBlock),
-      }),
-      is_modal: true,
+      inputs  : ToolOp.inherit({}),
+      undoflag: UndoFlags.NO_UNDO,
     }
   }
 
-  modalStart(ctx) {
-    super.modalStart(ctx)
-    this.modalEnd(false)
-
+  // the dialog may never answer, so the toolstack does not wait for it
+  exec(ctx) {
     let filename
 
     platform.platform
@@ -59,7 +52,6 @@ export class LoadImageOp extends ImageOp {
         ],
       })
       .then((paths) => {
-        console.log('paths', paths)
         if (paths.length === 0) {
           return
         }
@@ -69,25 +61,45 @@ export class LoadImageOp extends ImageOp {
         return platform.platform.readFile(paths[0], 'application/x-octet-stream')
       })
       .then((buffer) => {
-        let mime = platform.getMime(filename)
-        console.log('got data!', buffer, filename, mime)
+        if (buffer === undefined) {
+          return
+        }
 
+        let mime = platform.getMime(filename)
         let u8 = new Uint8Array(buffer)
         let s = ''
 
         for (let i = 0; i < u8.length; i++) {
           s += String.fromCharCode(u8[i])
         }
-        s = btoa(s)
 
-        let url = `data:${mime};base64,${s}`
+        let tool = new LoadImageOp()
+        tool.inputs.dataPath.setValue(this.inputs.dataPath.getValue())
+        tool.inputs.fileName.setValue(filename)
+        tool.inputs.dataURL.setValue(`data:${mime};base64,${btoa(s)}`)
 
-        this.inputs.fileName.setValue(filename)
-        this.inputs.dataURL.setValue(url)
-
-        this.exec(ctx)
+        return ctx.toolstack.execTool(ctx, tool)
       })
       .catch((err) => reportDialogError(ctx, 'Failed to open image', err))
+  }
+}
+
+ToolOp.register(OpenImageOp)
+
+/** Adds an image from a data URL, and points the image user at `dataPath` to it. */
+export class LoadImageOp extends ImageOp {
+  static tooldef() {
+    return {
+      uiname  : 'Load Image',
+      toolpath: 'image.load',
+      inputs: ToolOp.inherit({
+        fileName: new StringProperty('unnamed'),
+        dataURL : new StringProperty(),
+      }),
+      outputs: ToolOp.inherit({
+        image: new DataRefProperty(ImageBlock),
+      }),
+    }
   }
 
   exec(ctx) {

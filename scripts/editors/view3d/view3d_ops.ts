@@ -1,5 +1,15 @@
 import {Vector3, Vector2, Vector4, Matrix4, Quat} from '../../util/vectormath.js'
-import {PropertySlots, ToolOp, UndoFlags, eventWasTouch, keymap, Overdraw} from '../../path.ux/scripts/pathux.js'
+import {
+  GestureStart,
+  PropertySlots,
+  TempGeometry,
+  ToolHandler,
+  ToolOp,
+  ToolOpAny,
+  UndoFlags,
+  eventWasTouch,
+  keymap,
+} from '../../path.ux/scripts/pathux.js'
 import {Icons} from '../icon_enum.js'
 import {SelMask} from '../../core/select_types.js'
 import {CallbackNode} from '../../core/graph.js'
@@ -25,45 +35,27 @@ export class ViewSelected<Inputs extends PropertySlots = {}, Outputs extends Pro
       toolpath   : 'view3d.view_selected',
       description: 'Zoom Out',
       icon       : Icons.ZOOM_OUT,
-      is_modal   : true,
       undoflag   : UndoFlags.NO_UNDO,
     }
   }
 
-  modalStart(ctx: ViewContext) {
-    const promise = super.modalStart(ctx)
-    this.modalEnd(false)
-
-    ctx.view3d.viewSelected()
-    return promise
+  exec(ctx: ToolContext) {
+    ;(ctx as ViewContext).view3d.viewSelected()
   }
 }
 
 ToolOp.register(ViewSelected)
 
-export class CenterViewOp extends ToolOp {
+class CenterViewHandler extends TempGeometry(ToolHandler<CenterViewOp, ViewContext>) {
   p: Vector3 | undefined
   node: CallbackNode | undefined
 
-  constructor() {
-    super()
-
-    this.p = undefined
-  }
-
-  static tooldef() {
-    return {
-      uiname     : 'Center View',
-      toolpath   : 'view3d.center_at_mouse',
-      description: 'Recenter View At Mouse',
-      icon       : Icons.FIX_VIEW,
-      is_modal   : true,
-      undoflag   : UndoFlags.NO_UNDO,
+  start(ctx: ViewContext, how?: GestureStart) {
+    if (this.ended) {
+      return
     }
-  }
+    super.start(ctx, how)
 
-  modalStart(ctx: ViewContext) {
-    const promise = super.modalStart(ctx)
     this.node = CallbackNode.create(
       'view3d.center_at_mouse',
       this.draw.bind(this),
@@ -77,11 +69,19 @@ export class CenterViewOp extends ToolOp {
     const vnode = ctx.view3d.getGraphNode()
 
     vnode!.outputs.onDrawPost.connect(this.node.inputs.onDrawPost)
-    return promise
+  }
+
+  end(cancelled = false) {
+    if (this.node !== undefined) {
+      this.ctx!.graph.remove(this.node)
+      this.node = undefined
+    }
+
+    super.end(cancelled)
   }
 
   draw() {
-    const ctx = this.modal_ctx as ViewContext
+    const ctx = this.ctx!
     const view3d = ctx.view3d
     const gl = view3d.gl
 
@@ -116,44 +116,19 @@ export class CenterViewOp extends ToolOp {
   on_pointerup(e: PointerEvent) {
     this.on_pointermove(e)
 
-    const ctx = this.modal_ctx as ViewContext
-    const view3d = ctx.view3d
-    const cam = view3d.camera
-
     if (this.p !== undefined && !isNaN(this.p.dot(this.p))) {
-      cam.target.load(this.p)
+      this.ctx!.view3d.camera.target.load(this.p)
     }
 
-    this.modalEnd(false)
-  }
-
-  on_keydown(e: KeyboardEvent) {
-    switch (e.keyCode) {
-      case keymap['Enter']:
-      case keymap['Escape']:
-      case keymap['Space']:
-        this.modalEnd(false)
-        break
-    }
-  }
-
-  modalEnd(was_cancelled: boolean) {
-    const ctx = this.modal_ctx as ViewContext
-
-    super.modalEnd(was_cancelled)
-
-    if (this.node !== undefined) {
-      ctx.graph.remove(this.node)
-      this.node = undefined
-    }
+    this.end()
   }
 
   on_pointermove(e: PointerEvent) {
-    const ctx = this.modal_ctx as ViewContext
+    const ctx = this.ctx!
     const view3d = ctx.view3d
     const mpos = view3d.getLocalMouse(e.x, e.y)
 
-    const overdraw = this.getOverdraw() as Overdraw
+    const overdraw = this.getOverdraw()
 
     window.redraw_viewport()
 
@@ -171,6 +146,19 @@ export class CenterViewOp extends ToolOp {
     }
 
     window.redraw_viewport()
+  }
+}
+
+export class CenterViewOp extends ToolOp {
+  static tooldef() {
+    return {
+      uiname     : 'Center View',
+      toolpath   : 'view3d.center_at_mouse',
+      description: 'Recenter View At Mouse',
+      icon       : Icons.FIX_VIEW,
+      modal      : CenterViewHandler,
+      undoflag   : UndoFlags.NO_UNDO,
+    }
   }
 }
 
@@ -215,46 +203,32 @@ window.css2rgba = css2rgba;
 
 export {View3DHandler, View3DOp} from './view3d_ops_base.js'
 
-export class OrbitTool extends ToolOp {
-  start_sign: number
-  first: boolean
-  last_mpos: Vector2
-  start_mpos: Vector2
+/** A drag that moves the camera, which is not undoable. Escape and Enter leave it where it is. */
+class ViewDragHandler<Op extends ToolOpAny> extends ToolHandler<Op, ViewContext> {
+  first = true
+  last_mpos = new Vector2()
+  start_mpos = new Vector2()
   start_camera: Camera | undefined
 
-  constructor() {
-    super()
-
-    this.start_sign = 1.0
-    this.first = true
-    this.last_mpos = new Vector2()
-    this.start_mpos = new Vector2()
-    this.first = true
-    this.start_camera = undefined
-  }
-
-  static tooldef() {
-    return {
-      uiname     : 'Orbit View',
-      toolpath   : 'view3d.orbit',
-      description: 'Orbit the view',
-      is_modal   : true,
-      undoflag   : UndoFlags.NO_UNDO,
-      flag       : 0,
+  on_keydown(e: KeyboardEvent) {
+    if (e.keyCode == keymap['Escape'] || e.keyCode == keymap['Enter']) {
+      this.end()
     }
   }
+}
 
+class OrbitHandler extends ViewDragHandler<OrbitTool> {
   on_pointermove(e: PointerEvent) {
     e.preventDefault()
 
-    const view3d = (this.modal_ctx as ViewContext).view3d
+    const view3d = this.ctx!.view3d
     const camera = view3d.camera
     const mpos = view3d.getLocalMouse(e.x, e.y)
     const x = mpos[0]
     const y = mpos[1]
 
     if (this.first) {
-      this.start_camera = (this.modal_ctx as ViewContext).view3d.camera.copy()
+      this.start_camera = this.ctx!.view3d.camera.copy()
       this.start_mpos[0] = x
       this.start_mpos[1] = y
       this.last_mpos[0] = x
@@ -328,12 +302,19 @@ export class OrbitTool extends ToolOp {
   on_pointerup(e: PointerEvent) {
     e.stopPropagation()
 
-    this.modalEnd(false)
+    this.end()
   }
+}
 
-  on_keydown(e: KeyboardEvent) {
-    if (e.keyCode == keymap['Escape'] || e.keyCode == keymap['Enter']) {
-      this.modalEnd(false)
+export class OrbitTool extends ToolOp {
+  static tooldef() {
+    return {
+      uiname     : 'Orbit View',
+      toolpath   : 'view3d.orbit',
+      description: 'Orbit the view',
+      modal      : OrbitHandler,
+      undoflag   : UndoFlags.NO_UNDO,
+      flag       : 0,
     }
   }
 }
@@ -356,39 +337,12 @@ class TouchData {
   }
 }
 
-export class TouchViewTool extends ToolOp {
-  last_mpos: Vector2
-  start_mpos: Vector2
-  first: boolean
-  start_camera: Camera | undefined
-  touches: TouchData[]
-  _touches: {[key: number]: number}
-
-  constructor() {
-    super()
-
-    this.last_mpos = new Vector2()
-    this.start_mpos = new Vector2()
-    this.first = true
-    this.start_camera = undefined
-
-    this.touches = []
-    this._touches = {}
-  }
-
-  static tooldef() {
-    return {
-      uiname     : 'MultiTouch View Manipulate',
-      toolpath   : 'view3d.touchview',
-      description: 'Orbit the view',
-      is_modal   : true,
-      undoflag   : UndoFlags.NO_UNDO,
-      flag       : 0,
-    }
-  }
+class TouchViewHandler extends ViewDragHandler<TouchViewTool> {
+  touches: TouchData[] = []
+  _touches: {[key: number]: number} = {}
 
   pan(dx: number, dy: number) {
-    const view3d = (this.modal_ctx as ViewContext).view3d
+    const view3d = this.ctx!.view3d
     const camera = view3d.camera
 
     const p = new Vector3(camera.target)
@@ -408,7 +362,7 @@ export class TouchViewTool extends ToolOp {
   }
 
   on_pointermove(e: PointerEvent) {
-    const view3d = (this.modal_ctx as ViewContext).view3d
+    const view3d = this.ctx!.view3d
     const camera = view3d.camera
 
     // eslint-disable-next-line no-console
@@ -519,11 +473,11 @@ export class TouchViewTool extends ToolOp {
 
     e.stopPropagation()
 
-    this.modalEnd(false)
+    this.end()
   }
 
   zoom(scale: number) {
-    const view3d = (this.modal_ctx as ViewContext).view3d
+    const view3d = this.ctx!.view3d
     const camera = view3d.camera
 
     camera.pos.load(this.start_camera!.pos)
@@ -535,7 +489,7 @@ export class TouchViewTool extends ToolOp {
   orbit(dx: number, dy: number) {
     dy = -dy
 
-    const view3d = (this.modal_ctx as ViewContext).view3d
+    const view3d = this.ctx!.view3d
     const camera = view3d.camera
     const scale = 0.0055
 
@@ -599,51 +553,33 @@ export class TouchViewTool extends ToolOp {
 
     camera.pos.add(camera.target)
   }
+}
 
-  on_keydown(e: KeyboardEvent) {
-    if (e.keyCode == keymap['Escape'] || e.keyCode == keymap['Enter']) {
-      this.modalEnd(false)
+export class TouchViewTool extends ToolOp {
+  static tooldef() {
+    return {
+      uiname     : 'MultiTouch View Manipulate',
+      toolpath   : 'view3d.touchview',
+      description: 'Orbit the view',
+      modal      : TouchViewHandler,
+      undoflag   : UndoFlags.NO_UNDO,
+      flag       : 0,
     }
   }
 }
 
 ToolOp.register(TouchViewTool)
 
-export class PanTool extends ToolOp {
-  last_mpos: Vector2
-  start_mpos: Vector2
-  first: boolean
-  start_camera: Camera | undefined
-
-  constructor() {
-    super()
-
-    this.last_mpos = new Vector2()
-    this.start_mpos = new Vector2()
-    this.first = true
-    this.start_camera = undefined
-  }
-
-  static tooldef() {
-    return {
-      uiname     : 'Pan View',
-      toolpath   : 'view3d.pan',
-      description: 'Pan the view',
-      is_modal   : true,
-      undoflag   : UndoFlags.NO_UNDO,
-      flag       : 0,
-    }
-  }
-
+class PanHandler extends ViewDragHandler<PanTool> {
   on_pointermove(e: PointerEvent) {
-    const view3d = (this.modal_ctx as ViewContext).view3d
+    const view3d = this.ctx!.view3d
     const camera = view3d.camera
     const mpos = view3d.getLocalMouse(e.x, e.y)
     const x = mpos[0]
     const y = mpos[1]
 
     if (this.first) {
-      this.start_camera = (this.modal_ctx as ViewContext).view3d.camera.copy()
+      this.start_camera = this.ctx!.view3d.camera.copy()
       this.start_mpos[0] = x
       this.start_mpos[1] = y
       this.last_mpos[0] = x
@@ -676,53 +612,35 @@ export class PanTool extends ToolOp {
   }
 
   on_pointerup(e: PointerEvent) {
-    this.modalEnd(false)
+    this.end()
   }
+}
 
-  on_keydown(e: KeyboardEvent) {
-    if (e.keyCode == keymap['Escape'] || e.keyCode == keymap['Enter']) {
-      this.modalEnd(false)
+export class PanTool extends ToolOp {
+  static tooldef() {
+    return {
+      uiname     : 'Pan View',
+      toolpath   : 'view3d.pan',
+      description: 'Pan the view',
+      modal      : PanHandler,
+      undoflag   : UndoFlags.NO_UNDO,
+      flag       : 0,
     }
   }
 }
 
 ToolOp.register(PanTool)
 
-export class ZoomTool extends ToolOp {
-  last_mpos: Vector2
-  start_mpos: Vector2
-  first: boolean
-  start_camera: Camera | undefined
-
-  constructor() {
-    super()
-
-    this.last_mpos = new Vector2()
-    this.start_mpos = new Vector2()
-    this.first = true
-    this.start_camera = undefined
-  }
-
-  static tooldef() {
-    return {
-      uiname     : 'Zoom View',
-      toolpath   : 'view3d.zoom',
-      description: 'Zoom the view',
-      is_modal   : true,
-      undoflag   : UndoFlags.NO_UNDO,
-      flag       : 0,
-    }
-  }
-
+class ZoomHandler extends ViewDragHandler<ZoomTool> {
   on_pointermove(e: PointerEvent) {
-    const view3d = (this.modal_ctx as ViewContext).view3d
+    const view3d = this.ctx!.view3d
     const camera = view3d.camera
     const mpos = view3d.getLocalMouse(e.x, e.y)
     const x = mpos[0]
     const y = mpos[1]
 
     if (this.first) {
-      this.start_camera = (this.modal_ctx as ViewContext).view3d.camera.copy()
+      this.start_camera = this.ctx!.view3d.camera.copy()
       this.start_mpos[0] = x
       this.start_mpos[1] = y
       this.last_mpos[0] = x
@@ -751,12 +669,19 @@ export class ZoomTool extends ToolOp {
   }
 
   on_pointerup(e: PointerEvent) {
-    this.modalEnd(false)
+    this.end()
   }
+}
 
-  on_keydown(e: KeyboardEvent) {
-    if (e.keyCode == keymap['Escape'] || e.keyCode == keymap['Enter']) {
-      this.modalEnd(false)
+export class ZoomTool extends ToolOp {
+  static tooldef() {
+    return {
+      uiname     : 'Zoom View',
+      toolpath   : 'view3d.zoom',
+      description: 'Zoom the view',
+      modal      : ZoomHandler,
+      undoflag   : UndoFlags.NO_UNDO,
+      flag       : 0,
     }
   }
 }

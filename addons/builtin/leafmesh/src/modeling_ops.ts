@@ -24,11 +24,13 @@ import {
   Mat4Property,
   Matrix4,
   PropertySlots,
+  ToolHandler,
   ToolMacro,
   ToolOp,
   Vector3,
   Vector4,
 } from '@framework/pathux'
+import type {GestureStart} from '@framework/pathux'
 
 import {Domain} from './attrs.js'
 import {bevelEdges, bevelVerts} from './bevel.js'
@@ -287,30 +289,49 @@ export class LeafMeshSplitOffOp extends LeafMeshTopoOpBase<TransformIn, NormalSp
   }
 }
 
+/** Drags the one number an inset or a bevel reads out as: its width, from the horizontal motion. */
+class LeafMeshDragHandler extends ToolHandler<LeafMeshDragOpBase<AmountIn>, ViewContext> {
+  private _startX?: number
+  private _scale = 0.01
+
+  start(ctx: ViewContext, how?: GestureStart) {
+    if (this.ended) {
+      return
+    }
+
+    this._scale = localUnitsPerPixel(ctx as unknown as DragCtx)
+    super.start(ctx, how)
+    this.apply()
+  }
+
+  on_pointermove(e: PointerEvent): void {
+    const m = this.ctx!.view3d.getLocalMouse(e.x, e.y)
+    if (this._startX === undefined) {
+      this._startX = m[0]
+      return
+    }
+
+    this.inputs.amount.setValue((m[0] - this._startX) * this._scale)
+    this.apply()
+  }
+
+  on_pointerdown(e: PointerEvent): void {
+    if (e.button === 2) {
+      this.end(true)
+    } else if (e.button === 0) {
+      this.end()
+    }
+  }
+}
+
 /**
- * Inset and bevel read out as one number, so they drag rather than chaining a
- * translate: the modal restores the undo snapshot and re-runs `exec` from the
- * new width each move. `exec` doing the whole job from its inputs is what keeps
- * these scriptable — §8's headless sequences call them with no pointer at all.
+ * The base of the ops that drag a width. `exec` does the whole job from its
+ * inputs, which keeps these scriptable — §8's headless sequences call them with
+ * no pointer at all.
  */
 abstract class LeafMeshDragOpBase<Inputs extends AmountIn> extends LeafMeshTopoOpBase<Inputs, {}> {
-  _startX = 0
-  _haveStart = false
-  _scale = 0.01
-
-  _dragCtx(): (DragCtx & ToolContext) | undefined {
-    return this.modal_ctx as unknown as (DragCtx & ToolContext) | undefined
-  }
-
-  modalStart(ctx: ViewContext) {
-    this._haveStart = false
-    this._scale = localUnitsPerPixel(ctx as unknown as DragCtx)
-    this.exec(ctx as unknown as ToolContext)
-    return super.modalStart(ctx)
-  }
-
-  /** A drag is a fresh op each move, run against the mesh as it was before. */
-  _replay(ctx: ToolContext): void {
+  /** Each move is a fresh op, run against the mesh as it was before the drag. */
+  reexec(ctx: ToolContext): void {
     const data = this._getData(ctx)
     if (data === undefined || this._snap === undefined) {
       return
@@ -318,40 +339,6 @@ abstract class LeafMeshDragOpBase<Inputs extends AmountIn> extends LeafMeshTopoO
 
     data.mesh = this._snap.copy()
     this.exec(ctx)
-  }
-
-  on_pointermove(e: PointerEvent): void {
-    const ctx = this._dragCtx()
-    if (ctx?.view3d === undefined) {
-      return
-    }
-
-    const m = ctx.view3d.getLocalMouse(e.x, e.y)
-    if (!this._haveStart) {
-      this._startX = m[0]
-      this._haveStart = true
-      return
-    }
-
-    this.inputs.amount.setValue((m[0] - this._startX) * this._scale)
-    this._replay(ctx)
-  }
-
-  on_pointerdown(e: PointerEvent): void {
-    if (e.button === 2) {
-      this.modalEnd(true)
-    } else if (e.button === 0) {
-      this.modalEnd(false)
-    }
-  }
-
-  on_keydown(e: KeyboardEvent): void {
-    if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      this.modalEnd(false)
-    } else if (e.code === 'Escape') {
-      // `modalEnd(true)` runs the toolstack's cancel, which is our `undo`.
-      this.modalEnd(true)
-    }
   }
 }
 
@@ -362,7 +349,7 @@ export class LeafMeshInsetOp extends LeafMeshDragOpBase<InsetIn> {
       toolpath: 'leafmesh.inset_faces',
       uiname  : 'Inset Faces',
       icon    : Icons.INSET,
-      is_modal: true,
+      modal   : LeafMeshDragHandler,
       inputs: {
         amount    : new FloatProperty(0),
         depth     : new FloatProperty(0),
@@ -394,7 +381,7 @@ export class LeafMeshBevelVertsOp extends LeafMeshDragOpBase<AmountIn> {
       toolpath: 'leafmesh.bevel_verts',
       uiname  : 'Bevel Vertices',
       icon    : Icons.BEVEL,
-      is_modal: true,
+      modal   : LeafMeshDragHandler,
       inputs  : {amount: new FloatProperty(0)},
     }
   }
@@ -420,7 +407,7 @@ export class LeafMeshBevelEdgesOp extends LeafMeshDragOpBase<AmountIn> {
       toolpath: 'leafmesh.bevel_edges',
       uiname  : 'Bevel Edges',
       icon    : Icons.BEVEL,
-      is_modal: true,
+      modal   : LeafMeshDragHandler,
       inputs  : {amount: new FloatProperty(0)},
     }
   }
