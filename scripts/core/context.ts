@@ -15,7 +15,18 @@ import {Screen, UIBase} from '../path.ux/scripts/pathux.js'
 import {PropsEditor} from '../editors/properties/PropsEditor.js'
 import {MaterialEditor} from '../editors/node/MaterialEditor.js'
 import {Icons} from '../editors/icon_enum.js'
-const passthrus = new Set<string | number | symbol>(['datalib', 'gl', 'graph', 'last_tool', 'toolstack', 'api'])
+// a locked context reads these from the live context
+const passthrus = new Set<string | number | symbol>([
+  'state',
+  'datalib',
+  'gl',
+  'graph',
+  'last_tool',
+  'toolstack',
+  'api',
+  'camera',
+  'debug',
+])
 
 import bus from './bus'
 import type {AppState} from './appstate.js'
@@ -39,7 +50,9 @@ function saveProperty(ctx: any, key: string | symbol | number) {
 }
 
 function saveProperty_intern(ctx: any, val: any, owning_key: string | symbol | number): any {
-  if (typeof val !== 'object') return val
+  if (typeof val !== 'object' || val === null) {
+    return val
+  }
 
   if (typeof val === 'function' && !val[Symbol.iterator]) {
     return val
@@ -66,7 +79,7 @@ function saveProperty_intern(ctx: any, val: any, owning_key: string | symbol | n
 }
 
 function loadProperty(ctx: any, key: symbol | string | number, data: any) {
-  if (typeof data !== 'object') {
+  if (typeof data !== 'object' || data === null) {
     return data
   }
 
