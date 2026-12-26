@@ -107,6 +107,14 @@ export const SceneFlags = {
   SELECT: 1,
 }
 
+function* editableObjects(list: Iterable<SceneObject>): Generator<SceneObject> {
+  for (const ob of list) {
+    if (!(ob.flag & (ObjectFlags.HIDE | ObjectFlags.LOCKED))) {
+      yield ob
+    }
+  }
+}
+
 export class ObjectSet extends util.set<SceneObject> {
   list: ObjectList
 
@@ -129,18 +137,11 @@ export class ObjectSet extends util.set<SceneObject> {
     })()
   }
 
+  /** Can be iterated more than once, since a tool keeps it for its redo. */
   get editable(): Iterable<SceneObject> {
-    const this2 = this
-
-    return (function* () {
-      for (const ob of this2) {
-        if (ob.flag & (ObjectFlags.HIDE | ObjectFlags.LOCKED)) {
-          continue
-        }
-
-        yield ob
-      }
-    })()
+    return {
+      [Symbol.iterator]: () => editableObjects(this),
+    }
   }
 }
 
@@ -207,18 +208,11 @@ export class ObjectList extends Array {
     return super.push(ob)
   }
 
+  /** Can be iterated more than once, since a tool keeps it for its redo. */
   get editable(): Iterable<SceneObject> {
-    const this2 = this
-
-    return (function* () {
-      for (const ob of this2) {
-        if (ob.flag & (ObjectFlags.HIDE | ObjectFlags.LOCKED)) {
-          continue
-        }
-
-        yield ob
-      }
-    })()
+    return {
+      [Symbol.iterator]: () => editableObjects(this),
+    }
   }
 
   get visible(): Iterable<SceneObject> {

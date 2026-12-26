@@ -74,6 +74,11 @@ describe('only an addon-owned type registers from an addon', () => {
     expect(lines[at - 1].trimStart()).toMatch(/^\/\//)
   })
 
+  test('the view3d editor loads the host registrations', () => {
+    const all = fs.readFileSync(path.join(TRANSFORM_DIR, 'all.ts'), 'utf8')
+    expect(all).toContain("import './transform_types.js'")
+  })
+
   // Addon-owned types: the class module must not register, and the addon's
   // `register(api)` hook must, so the type leaves with the addon.
   const ADDON_REGISTRATIONS: [string, string, string][] = [

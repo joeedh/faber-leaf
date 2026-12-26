@@ -3,7 +3,7 @@ import {SelMask} from '../../../core/select_types.js'
 import {SceneObject, ObjectFlags} from '../../../sceneobject/sceneobject.js'
 import {TransDataType, TransDataElem, TransDataList, ITransDataType} from './transform_base.js'
 import {aabb_union} from '../../../util/math.js'
-import {ToolContext} from '../../../core/context.js'
+import type {ToolContext} from '../../../core/context.js'
 import type {TransformOp} from './transform_ops.js'
 
 export class ObjectTransform {
@@ -67,6 +67,9 @@ export const ObjectTransType: ITransDataType<
     }
 
     const tdata = new TransDataList<SceneObject, ObjectTransform>(this)
+
+    // the elements start from the objects' matrices, which the graph writes
+    window.updateDataGraph(true)
 
     function get_transform_parent(ob: SceneObject): SceneObject {
       if (ob.inputs.matrix.edges.length > 0) {

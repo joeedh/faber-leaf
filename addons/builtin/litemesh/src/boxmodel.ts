@@ -353,10 +353,10 @@ BoxModelToolMode {
       // Transform the current selection via the shared transform modal — the
       // LiteMeshTransType bridge (litemesh_transtype.ts) supplies the movable
       // verts, so constraints / numeric entry / snapping all come for free.
-      new HotKey('G', [], 'view3d.translate()'),
+      new HotKey('G', [], "view3d.translate(selmask='GEOM')"),
       new HotKey('G', ['shift'], (ctx) => this._popupSelectSimilar(ctx as ViewContext)),
-      new HotKey('R', [], 'view3d.rotate()'),
-      new HotKey('S', [], 'view3d.scale()'),
+      new HotKey('R', [], "view3d.rotate(selmask='GEOM')"),
+      new HotKey('S', [], "view3d.scale(selmask='GEOM')"),
       new HotKey('E', [], 'litemesh.extrude_region(transform=true)'),
       new HotKey('I', [], 'litemesh.inset_region()'),
       new HotKey('V', [], 'litemesh.bevel_verts()'),
