@@ -13,8 +13,7 @@ import type {ToolContext, ViewContext} from '../../core/context.js'
 export class ViewSelected<Inputs extends PropertySlots = {}, Outputs extends PropertySlots = {}> extends ToolOp<
   Inputs,
   Outputs,
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
   constructor() {
     super()
@@ -214,7 +213,7 @@ function css2rgba(css) {
 window.css2rgba = css2rgba;
 //*/
 
-export {View3DOp} from './view3d_ops_base.js'
+export {View3DHandler, View3DOp} from './view3d_ops_base.js'
 
 export class OrbitTool extends ToolOp {
   start_sign: number

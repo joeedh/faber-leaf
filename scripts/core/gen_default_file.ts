@@ -6,7 +6,7 @@ import {SelMask} from './select_types'
 import {ScreenBlock} from '../editors/editor_base'
 import {Collection} from '../scene/collection'
 import {Scene} from '../scene/scene'
-import type {ToolContext, ViewContext} from './context'
+import type {ToolContext} from './context'
 import {Library} from './lib_api'
 import {genDefaultScreen} from '../editors/screengen'
 import {buildDefaultSceneContents, getDefaultToolMode} from './default_file'
@@ -14,7 +14,7 @@ import {getAppStorage} from './app_storage'
 import {getAppState} from './app_instance'
 
 /*root operator for when loading files*/
-export class RootFileOp extends ToolOp<{}, {}, ToolContext, ViewContext> {
+export class RootFileOp extends ToolOp<{}, {}, ToolContext> {
   static tooldef() {
     return {
       undoflag: UndoFlags.IS_UNDO_ROOT | UndoFlags.NO_UNDO,
@@ -29,8 +29,7 @@ export class RootLoadFileOp extends ToolOp<
     fileBuffer: ArrayBufferProperty
   },
   {},
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
   constructor(buffer?: ArrayBuffer | SharedArrayBuffer) {
     super()
@@ -71,7 +70,7 @@ export class RootLoadFileOp extends ToolOp<
 ToolOp.register(RootLoadFileOp)
 
 /** Root operator that builds a file. */
-export class BasicFileOp extends ToolOp<{}, {}, ToolContext, ViewContext> {
+export class BasicFileOp extends ToolOp<{}, {}, ToolContext> {
   constructor() {
     super()
   }

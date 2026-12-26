@@ -2,7 +2,7 @@ import {CommandExecutor, MeshLog, Brush as WasmBrush, BrushProgram, DynTopoParam
 import type {ToolContext, ViewContext} from '../../../../scripts/core/context'
 import {LiteMesh, LiteMeshDisplayMode} from './index'
 import {Matrix4, Vector2, Vector3, Vector4} from '../../../../scripts/path.ux/pathux'
-import {StrokeDriverOp} from './stroke_paint_op'
+import {StrokeDriverOp, StrokeHandler} from './stroke_paint_op'
 import {AnchoredLiveMode, IStrokeHit, StrokeInput, StrokeRayCast, StrokeSpaceMode} from './stroke_driver'
 import type {SculptCorePaintMode} from './sculptcore'
 import {getWasmImmediate} from '@sculptcore/api/api'
@@ -121,9 +121,11 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
 
   static meshLog: MeshLog | undefined
   inStep = false
-  /** MeshLog step id owned by this op (set in undoPre); -1 = none. Keys
+  /** MeshLog step id owned by this op (set by openStep); -1 = none. Keys
    * calcUndoMem/onUndoDestroy so stack trimming frees the C++ step too. */
   logStepId = -1
+  /** Whether a gesture applies the dabs, rather than a replay of the samples. */
+  interactive = false
 
   /** Monotonic, process-global non-accumulate generation stamp; pre-incremented
    * once per stroke (so the first stroke gets 1, never 0 = "not stamped"). The
@@ -137,7 +139,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
       toolpath: 'sculptcore.paint',
       inputs  : {},
       outputs : {},
-      is_modal: true,
+      modal   : SculptPaintHandler,
     }
   }
 
@@ -180,12 +182,9 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
   }
 
   undoPre(ctx: ToolContext) {
-    const brush = this.inputs.brush.getValue()
-    // Dyntopo mutates topology; the multires writeback needs the level's fixed
-    // grid topology, so it is forced off while a multires stack is attached.
-    const opMesh = ctx.object?.data
-    const hasDyntopo = brush.dynTopoSC.enabled && !(opMesh instanceof LiteMesh && opMesh.multiresActive)
-
+    super.undoPre(ctx)
+    this.interactive = false
+    this.logStepId = -1
     this.strokeGroupId = undefined
     this.prevDabLocal = []
     this.prevPrimaryDabCenter = undefined
@@ -201,6 +200,18 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     // (which may see a different ctx.toolmode) mirrors the same way (A.4).
     this.inputs.symmetryAxes.setValue((ctx.toolmode as SculptCorePaintMode | undefined)?.symmetryAxes ?? 0)
     ;(ctx.toolmode as SculptCorePaintMode | undefined)?.resetDynTopoStats()
+  }
+
+  /** Opens the stroke's step in the shared MeshLog. The first dab does this and
+   * not undoPre, because the toolstack drops a gesture that never applied a dab
+   * without calling undo, which would leave the step behind. */
+  private openStep(ctx: ToolContext): void {
+    const brush = this.inputs.brush.getValue()
+    // Dyntopo mutates topology; the multires writeback needs the level's fixed
+    // grid topology, so it is forced off while a multires stack is attached.
+    const opMesh = ctx.object?.data
+    const hasDyntopo = brush.dynTopoSC.enabled && !(opMesh instanceof LiteMesh && opMesh.multiresActive)
+
     if (SculptPaintOp.meshLog) {
       // The executor owns the meshlog step boundary; build it now so the step
       // is opened the same way every client (debug app, tests) opens one.
@@ -223,6 +234,10 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
   }
 
   undo(ctx: ToolContext) {
+    if (this.logStepId < 0) {
+      // a stroke cancelled before its first dab opened no step
+      return
+    }
     this.afterGpuCompletion(() => {
       if (SculptPaintOp.meshLog) {
         const mesh = ctx.object!.data! as LiteMesh
@@ -344,8 +359,8 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
   /** Emit object-local PaintSamples from the driver (positions + view vectors in
    * the LiteMesh's own space), so applyDabOne can raycast the mesh and run the
    * brush kernel without a per-dab world->local conversion. */
-  getObjectMatrix(): Matrix4 | undefined {
-    const ob = this.modal_ctx?.object
+  getObjectMatrix(ctx: ViewContext): Matrix4 | undefined {
+    const ob = ctx.object
     if (!ob) {
       return undefined
     }
@@ -354,15 +369,14 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
 
   /** The C++ driver raycasts this tree itself (it has the object matrix), so
    * makeRayCast's world<->local round trip is only for the TS driver. */
-  getSpatialTree(): unknown | undefined {
-    const mesh = this.modal_ctx?.object?.data
+  getSpatialTree(ctx: ViewContext): unknown | undefined {
+    const mesh = ctx.object?.data
     return mesh instanceof LiteMesh ? mesh.spatial : undefined
   }
 
   /** World-space ray cast for the stroke driver's control points: world
    * origin/dir -> object-local -> mesh.rayCast -> hit back in world space. */
-  makeRayCast(): StrokeRayCast {
-    const ctx = this.modal_ctx!
+  makeRayCast(ctx: ViewContext): StrokeRayCast {
     const mesh = ctx.object!.data as LiteMesh
 
     return (origin: Vector3, dir: Vector3): IStrokeHit | undefined => {
@@ -396,31 +410,14 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
   }
 
   /** Apply one evenly-spaced driver dab to the surface, plus a mirrored dab for
-   * every active symmetry axis. The brush cursor overlay is drawn once here (for
-   * the real, unmirrored sample); the per-dab work — including the object-local
-   * ray reflection — lives in {@link applyDabOne}. */
+   * every active symmetry axis. The per-dab work — including the object-local ray
+   * reflection — lives in {@link applyDabOne}. */
   applyDab(ctx: ViewContext | ToolContext, ps: PaintSample): void {
     if (!this.inStep) {
       return
     }
 
-    const view3d = (ctx as ViewContext).view3d as View3D | undefined
     const toolmode = ctx.toolmode as SculptCorePaintMode
-
-    // XXX move this into the base class and out of applyDab
-    if (view3d !== undefined) {
-      view3d.resetDrawLines()
-      // ps.screenP is the dab's origin -- the live cursor for Path/DragDot, but
-      // the FIXED anchor for the whole Anchored stroke (see emitAnchored). mpos
-      // must track the real pointer regardless, so hover redraws after an
-      // Anchored stroke don't stick at the anchor, and so drawBrush's Anchored
-      // aim line has a live far endpoint.
-      const liveX = this.lastEvent ? this.lastEvent.x : ps.screenP[0] + view3d.pos![0]
-      const liveY = this.lastEvent ? this.lastEvent.y : ps.screenP[1] + view3d.pos![1]
-      toolmode.mpos[0] = liveX
-      toolmode.mpos[1] = liveY
-      toolmode.drawBrush(view3d, true, ps.screenP[0] + view3d.pos![0], ps.screenP[1] + view3d.pos![1])
-    }
 
     // Primary dab (identity reflection), then one dab per SymAxisMap mirror image
     // about the mesh's own local axis planes. Each image keeps its own grab state
@@ -549,7 +546,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
         // Fold clamp hit its ceiling — on a (topo-locked) multires base the
         // remedy is another level (X1 prompt signal). Note once per stroke.
         this._vdmClampNoted = true
-        ;(this.modal_ctx as unknown as {message?: (msg: string) => void})?.message?.(
+        ;(ctx as {message?: (msg: string) => void})?.message?.(
           'VDM detail clamped — add a multires level for more'
         )
       }
@@ -748,7 +745,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
           wasmBrush,
           meshLog: SculptPaintOp.meshLog!,
           brushType,
-          modalRunning  : this.modalRunning,
+          modalRunning  : this.interactive,
           dyntopoEnabled: dtEnabled,
           autosmooth    : brush.autosmooth,
         })
@@ -830,11 +827,16 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     window.redraw_viewport(true)
   }
 
-  modalEnd(was_cancelled: boolean) {
-    const ctx = this.modal_ctx!
-    const result = super.modalEnd(was_cancelled)
+  reexec(ctx: ToolContext): void {
+    this.interactive = true
+    if (this.logStepId < 0) {
+      this.openStep(ctx)
+    }
+    super.reexec(ctx)
+  }
+
+  finish(ctx: ToolContext, _cancelled: boolean): void {
     this.finishStroke(ctx)
-    return result
   }
 
   finishStroke(ctx: ToolContext): void {
@@ -879,7 +881,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
       ) {
         SculptPaintOp.meshLog.compactIfFragmented(mesh.spatial, AUTO_DEFRAG_VERT_RATIO)
       }
-      // The executor closes the step it opened in undoPre (forwards to meshLog).
+      // The executor closes the step it opened in openStep (forwards to meshLog).
       this.executor?.endStep()
     }
     if (this.brushProgram) {
@@ -904,15 +906,36 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
   }
 
   exec(ctx: ToolContext): void {
+    this.openStep(ctx)
     for (const ps of this.inputs.samples.getValue()) {
       this.applyDab(ctx, ps)
     }
-    if (!this.modalRunning) {
-      this.finishStroke(ctx)
-    }
+    this.finishStroke(ctx)
 
     window.redraw_viewport(true)
     //console.error('TODO: support re-execution of sculptcore paint ops')
+  }
+}
+
+/** Adds the brush cursor overlay to a stroke. */
+export class SculptPaintHandler extends StrokeHandler<SculptPaintOp> {
+  drawDab(ps: PaintSample): void {
+    const {toolmode} = this.ctx!
+    const view3d = this.ctx!.view3d as View3D | undefined
+    if (view3d === undefined || !this.lastEvent) {
+      return
+    }
+
+    view3d.resetDrawLines()
+    // ps.screenP is the dab's origin -- the live cursor for Path/DragDot, but
+    // the FIXED anchor for the whole Anchored stroke (see emitAnchored). mpos
+    // must track the real pointer regardless, so hover redraws after an
+    // Anchored stroke don't stick at the anchor, and so drawBrush's Anchored
+    // aim line has a live far endpoint.
+    const paintMode = toolmode as SculptCorePaintMode
+    paintMode.mpos[0] = this.lastEvent.x
+    paintMode.mpos[1] = this.lastEvent.y
+    paintMode.drawBrush(view3d, true, ps.screenP[0] + view3d.pos![0], ps.screenP[1] + view3d.pos![1])
   }
 }
 
@@ -1470,12 +1493,8 @@ window._sculptcoreStrokeTester = {
     tool.inputs.brush.setValue(resolvedBrush)
     tool.inputs.symmetryAxes.setValue(symmetryAxes)
 
-    // modal_ctx feeds makeProjection / makeRayCast / getObjectMatrix while we
-    // build samples below; we still run the op non-modally (see is_modal=false).
-    tool.modal_ctx = ctx
-
-    // Same flag-driven pick as the interactive path (modalStart).
-    const driver = tool.makeDriver()
+    // Same flag-driven pick as the interactive path (StrokeHandler.start).
+    const driver = tool.makeDriver(ctx)
     const getParams = tool.makeParamProvider()
 
     // Normalized (0..1) viewport coords -> LOCAL view3d px, which is what both
@@ -1526,9 +1545,8 @@ window._sculptcoreStrokeTester = {
     if (paintMode) {
       paintMode.symmetryAxes = symmetryAxes
     }
-    tool.is_modal = false
     try {
-      await ctx.toolstack.execTool(ctx, tool)
+      await ctx.toolstack.execTool(ctx, tool, undefined, {modal: false})
     } finally {
       if (paintMode && prevSymmetryAxes !== undefined) {
         paintMode.symmetryAxes = prevSymmetryAxes
@@ -1583,12 +1601,11 @@ window._sculptcoreStrokeTester = {
 
     const tool = new SculptPaintOp()
     tool.inputs.brush.setValue(resolvedBrush)
-    tool.modal_ctx = ctx
     if (spaceMode !== undefined) {
       tool.getSpaceMode = () => spaceMode as StrokeSpaceMode
     }
 
-    const driver = tool.makeDriver(useCpp)
+    const driver = tool.makeDriver(ctx, useCpp)
     const getParams = tool.makeParamProvider()
     const size = view3d.size!
     const invert = (resolvedBrush.flag & BrushFlags.INVERT) !== 0

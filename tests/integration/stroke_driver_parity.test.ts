@@ -134,15 +134,14 @@ const DRIVER = `(async function () {
       })
     }
     // A destroyed NativeStrokeDriver must stay inert. The brush-cursor overlay
-    // reads toolstack.head.driver after modalEnd (sculptcore.ts drawBrush), and
+    // reads the driver of a stroke that is ending (sculptcore.ts drawBrush), and
     // on the native backend calling a disposed bound object handed C++ a null
     // 'this' -> renderer segfault.
     var probe = await t.runStroke({points: [[0.5, 0.5], [0.52, 0.5]], radius: 20, sculptTool: 9})
     await t.undo()
     var op = new (probe.tool.constructor)()
     op.inputs.brush.setValue(t.getBrush({sculptTool: 9}))
-    op.modal_ctx = ctx
-    var d = op.makeDriver(true)
+    var d = op.makeDriver(ctx, true)
     r.postDestroy = {driver: d.constructor.name}
     d.destroy()
     d.destroy() // idempotent

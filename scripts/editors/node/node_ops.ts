@@ -65,7 +65,7 @@ export class NodeGraphOp<
   InputSet extends PropertySlots = {},
   OutputSet extends PropertySlots = {},
   NODE_EDITOR extends NodeEditorBase = NodeEditorBase,
-> extends ToolOp<InputSet & NodeGraphInputs, OutputSet, ToolContext, ViewContext> {
+> extends ToolOp<InputSet & NodeGraphInputs, OutputSet, ToolContext> {
   _undo?: NodeGraphUndo
 
   canRun(ctx: ViewContext): boolean {

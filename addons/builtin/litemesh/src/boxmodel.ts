@@ -290,13 +290,13 @@ BoxModelToolMode {
       return true
     }
     const op = new SelectNearestLiteMeshOp()
-    op.is_modal = false // click position is already known; skip the modal wait
     op.inputs.useXY.setValue(true)
     op.inputs.x.setValue(x)
     op.inputs.y.setValue(y)
     // Blender semantics: plain click replaces the selection, shift toggles.
     op.inputs.toggle.setValue(e.shiftKey)
-    ctx.toolstack.execTool(ctx, op)
+    // click position is already known; skip the modal wait
+    ctx.toolstack.execTool(ctx, op, undefined, {modal: false})
     return true
   }
 

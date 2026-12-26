@@ -714,8 +714,7 @@ export abstract class PaintToolModeBase extends ToolMode {
 export class SetBrushRadius extends ToolOp<
   {radius: FloatProperty; brush: DataRefProperty<SculptBrush>},
   {},
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
   last_mpos: Vector2
   mpos: Vector2
@@ -950,8 +949,7 @@ export class SetBrushRadius extends ToolOp<
 export class SetBrushRadiusMode extends ToolOp<
   {mode: EnumProperty; brush: DataRefProperty<SculptBrush>},
   {},
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
   _undo: {radius?: number; shared?: number; sharedMode?: number; radiusMode?: number; brushref?: DataRef} | undefined
 

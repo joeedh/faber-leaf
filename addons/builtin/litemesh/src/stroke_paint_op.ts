@@ -1,8 +1,9 @@
 /**
- * Modal ToolOp base that drives a brush stroke through `BrushStrokeDriver`
- * (stroke_driver.ts) instead of the legacy queue/timer/feedTask machinery in
- * `PaintOpBase`. It owns the projection / param / raycast adapters over View3D
- * and the modal pointer plumbing; subclasses implement `applyDab` (apply one
+ * ToolOp base and gesture handler that drive a brush stroke through
+ * `BrushStrokeDriver` (stroke_driver.ts) instead of the legacy
+ * queue/timer/feedTask machinery in `PaintOpBase`. The op owns the projection /
+ * param / raycast adapters over View3D, and `StrokeHandler` the pointer
+ * plumbing; subclasses of the op implement `applyDab` (apply one
  * evenly-spaced PaintSample to their geometry) and `makeRayCast` (so the driver
  * can place control points in world space). Mirroring, undo logging and the
  * actual dab application all stay in the subclass — this base is purely the
@@ -32,9 +33,11 @@ import {
   Curve1DProperty,
   Vec2Property,
   FlagProperty,
+  GestureStart,
   keymap,
   Mat4Property,
   Matrix4,
+  ToolHandler,
   ToolOp,
   PropertySlots,
 } from '../../../../scripts/path.ux/scripts/pathux.js'
@@ -52,16 +55,10 @@ export abstract class StrokeDriverOp<
     viewportSize: Vec2Property
   } & Inputs,
   Outputs,
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
-  driver: IBrushStrokeDriver | undefined
-  /** Pressure->params resolver, built once per stroke in modalStart. */
-  paramProvider: StrokeParamProvider | undefined
-  mfinished = false
-  timer: number | undefined
-  /** most recent raw pointer event; supplies modifiers/pressure to applyDab */
-  lastEvent: PointerEvent | undefined
+  /** How many of the samples the running gesture has applied. */
+  appliedSamples = 0
 
   static tooldef(): any {
     return {
@@ -77,10 +74,10 @@ export abstract class StrokeDriverOp<
   }
 
   /** Apply one evenly-spaced dab to the subclass's geometry. */
-  abstract applyDab(ctx: ToolContext | ViewContext, ps: PaintSample, e: PointerEvent): void
+  abstract applyDab(ctx: ToolContext | ViewContext, ps: PaintSample): void
   /** World-space ray cast used to place the driver's control points (and, in
    * WORLD space mode, to measure spacing). Return undefined to run screen-only. */
-  abstract makeRayCast(): StrokeRayCast | undefined
+  abstract makeRayCast(ctx: ViewContext): StrokeRayCast | undefined
 
   /** Override to drive even spacing in world units instead of screen pixels. */
   getSpaceMode(): StrokeSpaceMode {
@@ -101,8 +98,113 @@ export abstract class StrokeDriverOp<
   /** Object local->world matrix so the driver emits object-local PaintSamples
    * (positions + view vectors in the sculpt mesh's own space). Return undefined
    * to keep samples in world space (the default). */
-  getObjectMatrix(): Matrix4 | undefined {
+  getObjectMatrix(_ctx: ViewContext): Matrix4 | undefined {
     return undefined
+  }
+
+  /** Lifts feedTask's getchannel(): pressure -> dynamics-resolved brush params. */
+  makeParamProvider(): StrokeParamProvider {
+    const brush = this.inputs.brush.getValue()
+    return (pressure: number): StrokeParams => {
+      const getchannel = (key: string, val: number): number => {
+        const ch = brush.dynamics.getChannel(key)
+        if (ch?.useDynamics) {
+          return val * ch.curve.evaluate(pressure)
+        }
+        return val
+      }
+      return {
+        radius  : getchannel('radius', brush.radius),
+        strength: getchannel('strength', brush.strength),
+        spacing : getchannel('spacing', brush.spacing),
+        color   : brush.color,
+      }
+    }
+  }
+
+  makeProjection(ctx: ViewContext): IStrokeProjection {
+    const {view3d} = ctx
+    return {
+      project   : (co, mat) => view3d.project(co, mat),
+      unproject : (co, imat) => view3d.unproject(co, imat),
+      getViewVec: (x, y) => view3d.getViewVec(x, y),
+      cameraPos : () => view3d.activeCamera.pos,
+      rendermat : () => view3d.activeCamera.rendermat,
+      glSize    : () => view3d.glSize,
+      size      : () => view3d.size!,
+      camNear   : () => view3d.activeCamera.near,
+    }
+  }
+
+  /** Bound `sculptcore::spatial::SpatialTree` for the geometry under the
+   * stroke. Undefined (the default) means the C++ driver has nothing to
+   * raycast, so the TS driver is used regardless of the feature flag. */
+  getSpatialTree(_ctx: ViewContext): unknown | undefined {
+    return undefined
+  }
+
+  /** Pick the C++ sampler when `sculptcore.cpp_stroke_driver` is on and the
+   * subclass can hand it a spatial tree; otherwise the TS one. */
+  makeDriver(ctx: ViewContext, useCpp: boolean = FeatureFlags.get('sculptcore.cpp_stroke_driver')): IBrushStrokeDriver {
+    const radiusIsWorld = this.inputs.brush.getValue().radiusMode === BrushRadiusModes.WORLD
+    const wasm = getWasmImmediate()
+    const spatial = wasm && useCpp ? this.getSpatialTree(ctx) : undefined
+
+    if (wasm && spatial !== undefined) {
+      return new NativeStrokeDriver({
+        wasm,
+        spatial,
+        projection      : this.makeProjection(ctx),
+        spaceMode       : this.getSpaceMode(),
+        objectMatrix    : () => this.getObjectMatrix(ctx),
+        strokeMethod    : this.getStrokeMethod(),
+        anchoredLiveMode: this.getAnchoredLiveMode(),
+        radiusIsWorld,
+      })
+    }
+
+    return new BrushStrokeDriver({
+      projection      : this.makeProjection(ctx),
+      spaceMode       : this.getSpaceMode(),
+      rayCast         : this.makeRayCast(ctx),
+      objectMatrix    : () => this.getObjectMatrix(ctx),
+      strokeMethod    : this.getStrokeMethod(),
+      anchoredLiveMode: this.getAnchoredLiveMode(),
+      radiusIsWorld,
+    })
+  }
+
+  undoPre(_ctx: ToolContext): void {
+    this.appliedSamples = 0
+  }
+
+  /** Applies the dabs that arrived since the last call. */
+  reexec(ctx: ToolContext): void {
+    const samples = this.inputs.samples.getValue()
+    while (this.appliedSamples < samples.length) {
+      this.applyDab(ctx, samples[this.appliedSamples++])
+    }
+  }
+}
+
+/** Turns the pointer's moves into the evenly spaced samples of a stroke. */
+export class StrokeHandler<Op extends StrokeDriverOp = StrokeDriverOp> extends ToolHandler<Op, ViewContext> {
+  driver: IBrushStrokeDriver | undefined
+  /** Pressure->params resolver, built once per stroke in start. */
+  paramProvider: StrokeParamProvider | undefined
+  timer: number | undefined
+  /** most recent raw pointer event; supplies modifiers/pressure to the driver */
+  lastEvent: PointerEvent | undefined
+
+  start(ctx: ViewContext, how?: GestureStart): void {
+    if (this.ended) {
+      return
+    }
+    this.paramProvider = this.op.makeParamProvider()
+    this.driver = this.op.makeDriver(ctx)
+
+    void super.start(ctx, how)
+    this.timer = window.setInterval(() => this.flushDriver(), 5)
   }
 
   getInvertFromEvent(e: PointerEvent): boolean {
@@ -139,8 +241,8 @@ export abstract class StrokeDriverOp<
     const pressure = this.getPressure(e)
     // Both drivers take LOCAL view3d px and already-resolved params, so the
     // parity test can feed them the same StrokeInput.
-    const local = this.modal_ctx!.view3d.getLocalMouse(e.x, e.y)
-    const params = (this.paramProvider ?? this.makeParamProvider())(pressure)
+    const local = this.ctx!.view3d.getLocalMouse(e.x, e.y)
+    const params = this.paramProvider!(pressure)
     return {
       ...params,
       x: local[0],
@@ -156,167 +258,70 @@ export abstract class StrokeDriverOp<
     }
   }
 
-  /** Lifts feedTask's getchannel(): pressure -> dynamics-resolved brush params. */
-  makeParamProvider(): StrokeParamProvider {
-    const brush = this.inputs.brush.getValue()
-    return (pressure: number): StrokeParams => {
-      const getchannel = (key: string, val: number): number => {
-        const ch = brush.dynamics.getChannel(key)
-        if (ch?.useDynamics) {
-          return val * ch.curve.evaluate(pressure)
-        }
-        return val
-      }
-      return {
-        radius  : getchannel('radius', brush.radius),
-        strength: getchannel('strength', brush.strength),
-        spacing : getchannel('spacing', brush.spacing),
-        color   : brush.color,
-      }
-    }
-  }
-
-  makeProjection(): IStrokeProjection {
-    const view3d = this.modal_ctx!.view3d
-    return {
-      project   : (co, mat) => view3d.project(co, mat),
-      unproject : (co, imat) => view3d.unproject(co, imat),
-      getViewVec: (x, y) => view3d.getViewVec(x, y),
-      cameraPos : () => view3d.activeCamera.pos,
-      rendermat : () => view3d.activeCamera.rendermat,
-      glSize    : () => view3d.glSize,
-      size      : () => view3d.size!,
-      camNear   : () => view3d.activeCamera.near,
-    }
-  }
-
-  /** Bound `sculptcore::spatial::SpatialTree` for the geometry under the
-   * stroke. Undefined (the default) means the C++ driver has nothing to
-   * raycast, so the TS driver is used regardless of the feature flag. */
-  getSpatialTree(): unknown | undefined {
-    return undefined
-  }
-
-  /** Pick the C++ sampler when `sculptcore.cpp_stroke_driver` is on and the
-   * subclass can hand it a spatial tree; otherwise the TS one. */
-  makeDriver(useCpp: boolean = FeatureFlags.get('sculptcore.cpp_stroke_driver')): IBrushStrokeDriver {
-    const radiusIsWorld = this.inputs.brush.getValue().radiusMode === BrushRadiusModes.WORLD
-    const wasm = getWasmImmediate()
-    const spatial = wasm && useCpp ? this.getSpatialTree() : undefined
-
-    if (wasm && spatial !== undefined) {
-      return new NativeStrokeDriver({
-        wasm,
-        spatial,
-        projection      : this.makeProjection(),
-        spaceMode       : this.getSpaceMode(),
-        objectMatrix    : () => this.getObjectMatrix(),
-        strokeMethod    : this.getStrokeMethod(),
-        anchoredLiveMode: this.getAnchoredLiveMode(),
-        radiusIsWorld,
-      })
-    }
-
-    return new BrushStrokeDriver({
-      projection      : this.makeProjection(),
-      spaceMode       : this.getSpaceMode(),
-      rayCast         : this.makeRayCast(),
-      objectMatrix    : () => this.getObjectMatrix(),
-      strokeMethod    : this.getStrokeMethod(),
-      anchoredLiveMode: this.getAnchoredLiveMode(),
-      radiusIsWorld,
-    })
-  }
-
-  modalStart(ctx: ViewContext): any {
-    this.mfinished = false
-    this.lastEvent = undefined
-
-    this.paramProvider = this.makeParamProvider()
-    this.driver = this.makeDriver()
-
-    if (this.timer !== undefined) {
-      window.clearInterval(this.timer)
-    }
-    this.timer = window.setInterval(() => this.timer_on_tick(), 5)
-
-    return super.modalStart(ctx)
-  }
-
-  timer_on_tick(): void {
-    if (!this.modalRunning) {
-      if (this.timer !== undefined) {
-        window.clearInterval(this.timer)
-        this.timer = undefined
-      }
-      return
-    }
-    this.flushDriver()
-  }
-
-  /** Drain whatever dabs the driver has ready and apply each one. */
+  /** Drain whatever dabs the driver has ready and apply them. */
   flushDriver(): void {
-    const driver = this.driver
-    const e = this.lastEvent
-    if (!driver || !e) {
+    if (!this.driver || !this.lastEvent) {
       return
     }
-    for (const ps of driver.poll()) {
-      this.inputs.samples.push(ps)
-      this.applyDab(this.modal_ctx!, ps, e)
+    const dabs = Array.from(this.driver.poll())
+    if (dabs.length === 0) {
+      return
     }
+    for (const ps of dabs) {
+      this.inputs.samples.push(ps)
+    }
+    this.drawDab(dabs[dabs.length - 1])
+    this.apply()
   }
+
+  /** Override to show where the latest dab lands. */
+  drawDab(_ps: PaintSample): void {}
 
   on_pointermove(e: PointerEvent): void {
-    if (this.mfinished || !this.driver) {
-      return //wait for modalEnd
-    }
     this.lastEvent = e
-    this.driver.push(this.toStrokeInput(e))
+    this.driver?.push(this.toStrokeInput(e))
   }
 
   on_pointerup(e: PointerEvent): void {
-    this.lastEvent = e ?? this.lastEvent
-    this.driver?.end()
-    this.flushDriver() // synchronously apply the trailing segment
-    this.mfinished = true
-    this.modalEnd(false)
+    this.lastEvent = e
+    this.end()
   }
 
   on_keydown(e: KeyboardEvent): void {
     switch (e.keyCode) {
       case keymap['Escape']:
-        this.driver?.reset()
-        this.modalEnd(true)
+        this.end(true)
         break
       case keymap['Enter']:
       case keymap['Space']:
-        this.driver?.end()
-        this.flushDriver()
-        this.modalEnd(false)
+        this.end()
         break
     }
   }
 
-  modalEnd(was_cancelled: boolean): any {
-    this.mfinished = true
+  end(cancelled = false): void {
+    if (cancelled) {
+      this.driver?.reset()
+    } else {
+      this.driver?.end()
+      this.flushDriver() // apply the trailing segment
+    }
+
     // Drop the reference as well as the native object: the brush-cursor overlay
-    // reads `toolstack.headOp.driver` after the stroke (sculptcore.ts drawBrush),
-    // and calling a disposed NativeStrokeDriver hands C++ a null `this`.
+    // reads the driver of a stroke that is ending (sculptcore.ts drawBrush), and
+    // calling a disposed NativeStrokeDriver hands C++ a null `this`.
     this.driver?.destroy?.()
     this.driver = undefined
 
-    if (this.timer !== undefined) {
-      window.clearInterval(this.timer)
-      this.timer = undefined
-    }
+    window.clearInterval(this.timer)
+    this.timer = undefined
 
-    const ctx = this.modal_ctx
-    if (ctx && ctx.toolmode instanceof PaintToolModeBase) {
+    const toolmode = this.ctx?.toolmode
+    if (toolmode instanceof PaintToolModeBase) {
       // stop custom radius drawing for the brush circle
-      ctx.toolmode._radius = undefined
+      toolmode._radius = undefined
     }
 
-    return super.modalEnd(was_cancelled)
+    super.end(cancelled)
   }
 }

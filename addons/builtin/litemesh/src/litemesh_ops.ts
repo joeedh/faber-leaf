@@ -25,8 +25,7 @@ import {SculptPaintOp} from './sculptcore_ops'
 export class LiteMeshOp<Inputs extends PropertySlots = {}, Outputs extends PropertySlots = {}> extends ToolOp<
   Inputs,
   Outputs,
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
   execPost(ctx: ToolContext, ob = ctx.object) {
     if (ob?.data instanceof LiteMesh) {

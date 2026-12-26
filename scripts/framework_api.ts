@@ -125,7 +125,7 @@ export type {
   IGeometrySourceStatics,
 } from './sceneobject/sceneobject_base.js'
 export {StandardTools} from './sceneobject/stdtools.js'
-export {View3DOp} from './editors/view3d/view3d_ops.js'
+export {View3DHandler, View3DOp} from './editors/view3d/view3d_ops.js'
 
 export {ViewContext} from './core/context.js'
 export type {ToolContext} from './core/context.js'

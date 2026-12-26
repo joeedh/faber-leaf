@@ -35,7 +35,7 @@ import type {LiteMesh} from './index'
 import {BrushRadiusModes, DynTopoSettings, DynTopoSettingsSC, SculptBrush} from '../../../../scripts/brush/index'
 import type {ViewContext} from '../../../../scripts/core/context'
 import {DataBlockBrowser} from '../../../../scripts/editors/editor_base'
-import {SculptPaintOp} from './sculptcore_ops'
+import {SculptPaintHandler, SculptPaintOp} from './sculptcore_ops'
 import {TOOL_TO_SCULPTBRUSH, wingApexOffset} from './sculptcore_bindings'
 
 /* Shift-smooth over a poly-group brush relaxes the group boundaries in the
@@ -1048,6 +1048,8 @@ export class SculptCorePaintMode extends PaintToolModeBase {
     // XXX haveModal is too granular, leads to bad code
     // in brush.set_radius() toolop
     const activeOp = this.ctx?.toolstack?.headOp
+    const stroke = activeOp && this.ctx?.toolstack.gestureOf(activeOp)
+    const driver = stroke instanceof SculptPaintHandler ? stroke.driver : undefined
     if (haveModal() && !force && !(activeOp instanceof SculptPaintOp)) {
       return
     }
@@ -1077,7 +1079,7 @@ export class SculptCorePaintMode extends PaintToolModeBase {
     if (
       activeOp instanceof SculptPaintOp &&
       activeOp.getStrokeMethod() === StrokeMethod.ANCHORED &&
-      activeOp.driver?.getAnchorScreen()
+      driver?.getAnchorScreen()
     ) {
       this._brush_lines.push(view3d.overdraw!.line([x, y], [this.mpos[0], this.mpos[1]], 'rgb(255,175,75)'))
     }
@@ -1090,7 +1092,7 @@ export class SculptCorePaintMode extends PaintToolModeBase {
     // incidental, and stays correct even if drawBrush's default (x, y) ever
     // stops tracking the dab origin.
     if (activeOp instanceof SculptPaintOp && activeOp.getStrokeMethod() === StrokeMethod.DRAG_DOT) {
-      const preview = activeOp.driver?.getPreviewScreen()
+      const preview = driver?.getPreviewScreen()
       if (preview) {
         this._brush_lines.push(view3d.overdraw!.circle([preview[0], preview[1]], r, 'rgb(120,200,255)'))
       }

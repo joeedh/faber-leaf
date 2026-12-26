@@ -18,7 +18,7 @@ type SetImageTypeInputs = {
   type: EnumProperty<number>
 }
 
-export class SetImageTypeOp extends ToolOp<SetImageTypeInputs, {}, ToolContext, ToolContext> {
+export class SetImageTypeOp extends ToolOp<SetImageTypeInputs, {}, ToolContext> {
   _undoRef?: DataRef
   _undoImage?: ImageBlock
 

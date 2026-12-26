@@ -123,8 +123,7 @@ export class AutosaveManager {
   }
 
   private isIdle(): boolean {
-    const ts = this.state.toolstack as unknown as {modal_running?: boolean}
-    return !ts.modal_running
+    return this.state.toolstack.activeHandler === undefined
   }
 
   private isDirty(): boolean {

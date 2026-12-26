@@ -8,7 +8,7 @@
  * Every step runs through `ctx.toolstack.execTool`, so what is exercised is the
  * op — its selection reading, its undo snapshot, its invalidation — and not the
  * pure function underneath, which `tests/unit/leafmesh/` already covers. Modal
- * ops are run with `is_modal = false`, which is the seam `modeling_ops.ts`
+ * ops are run with `{modal: false}`, which is the seam `modeling_ops.ts`
  * documents for exactly this.
  *
  * Drive it from the NW.js harness (documentation/native-electron-test-harness.md);
@@ -218,12 +218,11 @@ function record(mesh: LeafMesh, step: string): DemoStep {
 
 /**
  * Build the op by toolpath and run it non-modally. The drag ops read their
- * width from an input, so with `is_modal` off they need no pointer at all.
+ * width from an input, so with `modal` off they need no pointer at all.
  */
 function execTool(ctx: ToolContext, path: string): Promise<void> {
   const tool = ctx.api.createTool(ctx, path)
-  tool.is_modal = false
-  return ctx.toolstack.execTool(ctx, tool)
+  return ctx.toolstack.execTool(ctx, tool, undefined, {modal: false})
 }
 
 /** One entry of a shape's script: what to select, and which tool to run on it. */

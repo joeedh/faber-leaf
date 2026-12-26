@@ -107,8 +107,7 @@ type UVOpInputs = {
 export abstract class UVOpBase<Inputs extends PropertySlots = {}, Outputs extends PropertySlots = {}> extends ToolOp<
   Inputs & UVOpInputs,
   Outputs,
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
   static tooldef(): ToolDef {
     return {

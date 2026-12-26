@@ -1,13 +1,13 @@
 import {ToolStack, UndoFlags} from '../path.ux/scripts/pathux.js'
-import type {ToolOpAny, IToolOpConstructor} from '../path.ux/scripts/pathux.js'
-import type {ToolContext, ViewContext} from './context.js'
+import type {ToolOpAny, ToolStartOptions, IToolOpConstructor} from '../path.ux/scripts/pathux.js'
+import type {ToolContext} from './context.js'
 
 /**
  * The app's undo stack. Adds three things to path.ux's ToolStack: the undo
  * memory limit follows AppSettings, every edit bumps `state.changeId` so the
  * autosave dirty gate fires, and trimming the stack nudges the GC.
  */
-export class AppToolStack extends ToolStack<ToolContext, ViewContext> {
+export class AppToolStack extends ToolStack<ToolContext> {
   constructor(ctx?: ToolContext) {
     super(ctx)
 
@@ -44,9 +44,14 @@ export class AppToolStack extends ToolStack<ToolContext, ViewContext> {
     return super.limitMemory(limit, ctx as never)
   }
 
-  override async execTool(ctx: ToolContext, toolop: ToolOpAny, event?: PointerEvent): Promise<void> {
+  override async execTool(
+    ctx: ToolContext,
+    toolop: ToolOpAny,
+    event?: PointerEvent,
+    options?: ToolStartOptions
+  ): Promise<void> {
     this._syncSettings(ctx)
-    await super.execTool(ctx, toolop, event)
+    await super.execTool(ctx, toolop, event, options)
 
     if (!(this.getToolUndoFlag(toolop) & UndoFlags.NO_UNDO)) {
       this._markChanged(ctx)

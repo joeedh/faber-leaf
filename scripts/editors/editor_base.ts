@@ -5,6 +5,7 @@ import {
   Vector2,
   Vector3,
   Vector4,
+  ToolHandler,
   ToolOp,
   StringProperty,
   Quat,
@@ -71,8 +72,7 @@ export class NewDataBlockOp<InputSet extends PropertySlots = {}, OutputSet exten
   OutputSet & {
     block: DataRefProperty<DataBlock>
   },
-  ToolContext,
-  ViewContext
+  ToolContext
 > {
   static tooldef() {
     return {
@@ -1305,7 +1305,7 @@ window.setInterval(() => {
     window.updateDataGraph(true)
   }
 
-  ToolOp.onTick()
+  ToolHandler.onTick()
 }, 50)
 
 window.setInterval(() => {

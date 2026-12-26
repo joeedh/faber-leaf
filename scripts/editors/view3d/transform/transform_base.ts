@@ -42,6 +42,11 @@ export const ConstraintSpaces = {
 }
 
 //proportional edit mode, "magnet tool"
+export const SnapModes = {
+  NONE   : 0,
+  SURFACE: 1, //uses depth buffer
+}
+
 export const PropModes = {
   SMOOTH     : 0,
   SHARP      : 1,
