@@ -1329,6 +1329,10 @@ export class GraphNodes<ExecContextType, NodeBase extends Node = GenericNode<Exe
     const i = this.indexOf(olditem)
     if (i >= 0) {
       this[i] = newitem
+
+      if (this.selected.delete(olditem)) {
+        this.selected.add(newitem)
+      }
     } else {
       // eslint-disable-next-line no-console
       console.warn(olditem, newitem)
@@ -1924,6 +1928,13 @@ graph.Graph {
             i--
           }
         }
+      }
+    }
+
+    // files and undo snapshots hold the selection as node flags only
+    for (const node of this.nodes) {
+      if (node.graph_flag & GraphFlags.SELECT) {
+        this.nodes.selected.add(node)
       }
     }
 
