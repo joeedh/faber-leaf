@@ -1,5 +1,6 @@
-import {ToolStack, UndoFlags, reportIfRefused} from '../path.ux/scripts/pathux.js'
+import {ToolOp, ToolStack, UndoFlags, reportIfRefused} from '../path.ux/scripts/pathux.js'
 import type {DataAPI, ToolOpAny, ToolStartOptions, IToolOpConstructor} from '../path.ux/scripts/pathux.js'
+import type {StructReader} from '../path.ux/scripts/util/nstructjs.js'
 import type {ToolContext} from './context.js'
 
 /**
@@ -15,10 +16,43 @@ export function registerToolStructs(api: DataAPI): void {
 }
 
 /**
- * The app's undo stack. Adds four things to path.ux's ToolStack: the undo
+ * The tools that were read from a file and have not run since. A file holds a
+ * tool's inputs and outputs but not what the tool needs to undo itself.
+ */
+const notRunSinceLoad = new WeakSet<ToolOpAny>()
+
+/**
+ * Until `tool`, which was read from a file, has run again, makes it refuse undo
+ * and rerun, and makes its redo run it.
+ */
+function trackLoadedTool(tool: ToolOpAny): void {
+  const {historyPreflight, redo, undoPre} = tool
+  notRunSinceLoad.add(tool)
+
+  tool.historyPreflight = (...[ctx, action]: Parameters<typeof historyPreflight>) => {
+    const refusal = historyPreflight.call(tool, ctx, action)
+    if (refusal || !notRunSinceLoad.has(tool) || (action !== 'undo' && action !== 'rerun')) {
+      return refusal
+    }
+    return {reason: 'This step was made before the project was opened, so it cannot be undone'}
+  }
+
+  // a tool's own redo may need data from when it last ran, and ToolOp's runs it
+  tool.redo = (ctx: ToolContext) => (notRunSinceLoad.has(tool) ? ToolOp.prototype.redo : redo).call(tool, ctx)
+
+  // every way to run a tool starts here
+  tool.undoPre = (ctx: ToolContext) => {
+    notRunSinceLoad.delete(tool)
+    return undoPre.call(tool, ctx)
+  }
+}
+
+/**
+ * The app's undo stack. Adds these things to path.ux's ToolStack: the undo
  * memory limit follows AppSettings, every edit bumps `state.changeId` so the
- * autosave dirty gate fires, trimming the stack nudges the GC, and a refused
- * undo or redo shows its reason to the user.
+ * autosave dirty gate fires, trimming the stack nudges the GC, a refused undo,
+ * redo or rerun shows its reason to the user, and a step read from a file
+ * refuses undo until it has run again.
  */
 export class AppToolStack extends ToolStack<ToolContext> {
   constructor(ctx?: ToolContext) {
@@ -26,6 +60,14 @@ export class AppToolStack extends ToolStack<ToolContext> {
 
     this.enforceMemLimit = true
     this.memLimit = 512 * 1024 * 1024
+  }
+
+  override loadSTRUCT(reader: StructReader<this>): void {
+    super.loadSTRUCT(reader)
+
+    for (const tool of this) {
+      trackLoadedTool(tool)
+    }
   }
 
   _syncSettings(ctx: ToolContext = this.ctx): this {
@@ -72,6 +114,12 @@ export class AppToolStack extends ToolStack<ToolContext> {
   }
 
   override async execOrRedo(ctx: ToolContext, tool: ToolOpAny, compareInputs = false): Promise<boolean> {
+    if (this.headOp && notRunSinceLoad.has(this.headOp)) {
+      // it would undo the head first
+      await this.execTool(ctx, tool)
+      return true
+    }
+
     this._syncSettings(ctx)
     const pushed = await super.execOrRedo(ctx, tool as AppToolStack[number], compareInputs)
     this._markChanged(ctx)
@@ -79,6 +127,12 @@ export class AppToolStack extends ToolStack<ToolContext> {
   }
 
   override async foldOrExec(ctx: ToolContext, toolop: ToolOpAny): Promise<boolean> {
+    if (this.headOp && notRunSinceLoad.has(this.headOp)) {
+      // folded into the head, the edit could not be undone
+      await this.execTool(ctx, toolop)
+      return true
+    }
+
     this._syncSettings(ctx)
     const pushed = await super.foldOrExec(ctx, toolop)
     this._markChanged(ctx)
@@ -103,6 +157,10 @@ export class AppToolStack extends ToolStack<ToolContext> {
     if (this.cur !== before) {
       this._markChanged()
     }
+  }
+
+  override async rerun(tool?: this[0]): Promise<void> {
+    await this._reportRefusal(super.rerun(tool))
   }
 
   /** Shows the reason if `step` was refused, and still throws it to the caller. */
