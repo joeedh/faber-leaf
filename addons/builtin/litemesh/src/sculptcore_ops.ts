@@ -196,9 +196,6 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     this.gpu = undefined
     this.gpuDecided = false
     this.maxFilterRadius = 0
-    // Snapshot the live symmetry axes as an op input so a later exec replay
-    // (which may see a different ctx.toolmode) mirrors the same way (A.4).
-    this.inputs.symmetryAxes.setValue((ctx.toolmode as SculptCorePaintMode | undefined)?.symmetryAxes ?? 0)
     ;(ctx.toolmode as SculptCorePaintMode | undefined)?.resetDynTopoStats()
   }
 
@@ -440,8 +437,8 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     }
   }
 
-  /** The live symmetry axes bitflag {X:1,Y:2,Z:4}: the value snapshotted in
-   * undoPre, falling back to the toolmode for any non-snapshotted call (A.4). */
+  /** The symmetry axes bitflag {X:1,Y:2,Z:4} the stroke was started with, so
+   * that running it again mirrors the same way. Falls back to the toolmode. */
   getSymmetryAxes(ctx: ViewContext | ToolContext): number {
     const v = this.inputs.symmetryAxes.getValue()
     if (v !== undefined) {
@@ -1535,23 +1532,8 @@ window._sculptcoreStrokeTester = {
 
     // Run non-modally: execTool then does undoPre -> exec -> execPost
     // synchronously (exec replays inputs.samples through applyDab and closes the
-    // meshlog step), as a normal undoable toolstack entry. undoPre() re-snapshots
-    // symmetryAxes from ctx.toolmode (A.4, for the real interactive/replay path),
-    // which would silently clobber the override above -- drive it through the
-    // toolmode too, for the duration of this call, so callers asking for
-    // symmetryAxes: 0 (e.g. every Anchored/Drag Dot preview-rollback test) get it.
-    const paintMode = ctx.toolmode as SculptCorePaintMode | undefined
-    const prevSymmetryAxes = paintMode?.symmetryAxes
-    if (paintMode) {
-      paintMode.symmetryAxes = symmetryAxes
-    }
-    try {
-      await ctx.toolstack.execTool(ctx, tool, undefined, {modal: false})
-    } finally {
-      if (paintMode && prevSymmetryAxes !== undefined) {
-        paintMode.symmetryAxes = prevSymmetryAxes
-      }
-    }
+    // meshlog step), as a normal undoable toolstack entry.
+    await ctx.toolstack.execTool(ctx, tool, undefined, {modal: false})
 
     // The interactive path leans on the render loop to refresh the spatial tree;
     // do it explicitly so headless callers see up-to-date geometry immediately.
