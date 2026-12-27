@@ -159,7 +159,7 @@ MenuBarEditor {
     def.push([
       'Redo',
       () => {
-        getAppState().toolstack.undo()
+        getAppState().toolstack.redo()
       },
       'Ctrl+Shift+Z',
       Icons.REDO,

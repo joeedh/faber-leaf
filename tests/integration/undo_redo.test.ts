@@ -52,15 +52,17 @@ const EVAL = `(async () => {
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     // undo can replace the toolstack's document, so nothing is kept across a step
     const ctx = () => _appstate.ctx
-    const step = async (name, read, run) => {
+    const stackUndo = () => _appstate.toolstack.undo()
+    const stackRedo = () => _appstate.toolstack.redo()
+    const step = async (name, read, run, undo = stackUndo, redo = stackRedo) => {
       const s = (r.steps[name] = {before: read()})
       await run()
       await sleep(100)
       s.after = read()
-      await _appstate.toolstack.undo()
+      await undo()
       await sleep(100)
       s.undone = read()
-      await _appstate.toolstack.redo()
+      await redo()
       await sleep(100)
       s.redone = read()
     }
@@ -88,6 +90,20 @@ const EVAL = `(async () => {
     const lastId = () => Array.from(ctx().scene.objects).pop().lib_id
     await step('deselect', selected, () => exec('object.selectone(objectId=' + lastId() + ' mode=SUB)'))
     await step('add', selected, () => exec('object.selectone(objectId=' + lastId() + ' mode=ADD)'))
+
+    const firstId = () => Array.from(ctx().scene.objects)[0].lib_id
+    const editMenu = (label) => {
+      const editor = _appstate.screen.sareas.map((sarea) => sarea.area).find((area) => area._editMenuDef)
+      editor.buildEditMenu()
+      return editor._editMenuDef.find((item) => item[0] === label)[1]()
+    }
+    await step(
+      'edit menu',
+      selected,
+      () => exec('object.selectone(objectId=' + firstId() + ' setActive=true mode=UNIQUE)'),
+      () => editMenu('Undo'),
+      () => editMenu('Redo')
+    )
 
     const places = () =>
       Array.from(ctx().scene.objects)
@@ -208,7 +224,7 @@ maybe('undo and redo of app tools (headless)', () => {
     expect(result.error).toBeUndefined()
   })
 
-  test.each(['material', 'image', 'select', 'deselect', 'add', 'translate', 'delete'])('%s', (name) => {
+  test.each(['material', 'image', 'select', 'deselect', 'add', 'edit menu', 'translate', 'delete'])('%s', (name) => {
     const step = result.steps[name]
     expect(step.after).not.toBe(step.before)
     expect(step.undone).toBe(step.before)
