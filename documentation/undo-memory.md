@@ -50,6 +50,10 @@ its undo data in the shared sculptcore `MeshLog`, not in JS. Each op:
 - frees the step from `onUndoDestroy()` via `meshLog.freeStep(logStepId)`
   when the stack trims it.
 
+The box modeling ops (`litemesh_modeling_ops.ts`) and `ReorderLocalityOp` do the same with
+their `_logStepId`. An op that writes a MeshLog step needs both methods. Inside a
+`ToolMacro` they still run, because the macro passes `onUndoDestroy()` on to its members.
+
 `freeStep` only frees steps strictly behind the MeshLog cursor, so
 pending-redo entries can never be evicted; a new stroke after undos
 truncates the redo branch on the C++ side (`beginStep` discards future
@@ -72,7 +76,8 @@ both backends (wasm + native) through the headless NW.js harness:
 `globalThis.__undoMemTest`, run via `--eval` and reflected into the
 `--dump` JSON as `undomemtest`. It covers per-step accounting (incl. a
 dyntopo stroke so topo chunks are measured), `calcUndoMem` parity,
-redo-branch truncation, the real `limitMemory` trim freeing C++ steps,
+redo-branch truncation, the real `limitMemory` trim freeing C++ steps (of strokes, a
+selection, a layout reorder and an extrude macro),
 `freeStep` guards, and post-trim undo/redo alignment. The C++-level
 regression test for undoing a non-newest dyntopo step on a frozen mesh
 is `sculptcore/tests/test_dyntopo_undo_nonnewest.cc`.

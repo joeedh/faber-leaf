@@ -1466,6 +1466,15 @@ export class ReorderLocalityOp extends LiteMeshAttrOp {
     return log && this._logStepId >= 0 ? log.stepMemSize(this._logStepId) : 0
   }
 
+  /** The tool stack dropped this op to save memory, so its MeshLog step goes too. */
+  onUndoDestroy(): void {
+    const log = SculptPaintOp.meshLog
+    if (log && this._logStepId >= 0) {
+      log.freeStep(this._logStepId)
+      this._logStepId = -1
+    }
+  }
+
   exec(ctx: ToolContext) {
     const mesh = this._getMesh(ctx)
     if (!mesh) {

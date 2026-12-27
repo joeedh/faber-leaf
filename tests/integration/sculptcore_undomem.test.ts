@@ -50,6 +50,9 @@ interface UndoMemTestResult {
   freePendingRedo?: number
   entriesAfterUndoRedo?: number
   totalAfterUndoRedo?: number
+  topoStepIds?: number[]
+  topoSizesBefore?: number[]
+  topoSizesAfter?: number[]
 }
 
 /** Resolve the NW.js executable via the nwjs/ workspace package. */
@@ -187,5 +190,13 @@ maybe.each(backendTable(backends))('sculptcore undo memory (%s)', (backend) => {
   test('surviving steps stay undo/redo aligned after trimming', () => {
     expect(r.entriesAfterUndoRedo).toBe(3)
     expect(r.totalAfterUndoRedo).toBeGreaterThan(0)
+  })
+
+  test('a trim frees the steps of a select, a layout reorder and an extrude macro', () => {
+    expect(new Set(r.topoStepIds).size).toBe(3)
+    for (const size of r.topoSizesBefore!) {
+      expect(size).toBeGreaterThan(0)
+    }
+    expect(r.topoSizesAfter).toEqual([0, 0, 0])
   })
 })

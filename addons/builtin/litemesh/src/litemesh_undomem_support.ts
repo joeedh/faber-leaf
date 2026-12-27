@@ -12,15 +12,19 @@
  *  - the real `AppToolStack.limitMemory` trim path — dropped sculpt ops must
  *    free their MeshLog steps via `onUndoDestroy` → `freeStep`;
  *  - `freeStep` guards (already-freed id, pending-redo step) and post-trim
- *    undo/redo alignment of the surviving steps.
+ *    undo/redo alignment of the surviving steps;
+ *  - the same trim for a layout reorder and for an extrude-and-grab macro.
  */
 
 import {getAppState} from '@framework/api'
 import {DynTopoFlagsSC, SculptTools} from '../../../../scripts/brush/brush_base'
 import {DefaultBrushes, type SculptBrush} from '../../../../scripts/brush/index'
 import {runSculptcoreStroke, SculptPaintOp} from './sculptcore_ops'
-import {Vector3} from '../../../../scripts/path.ux/scripts/pathux.js'
+import {Vector3, type ToolMacro, type ToolOp} from '../../../../scripts/path.ux/scripts/pathux.js'
+import type {ToolContext} from '../../../../scripts/core/context'
 import {LiteMesh} from './litemesh'
+import {LiteMeshExtrudeRegionOp, SelectAllLiteMeshOp} from './litemesh_modeling_ops'
+import {ReorderLocalityOp} from './litemesh_ops'
 
 interface UndoMemTestResult {
   ok: boolean
@@ -51,6 +55,10 @@ interface UndoMemTestResult {
   /** Post-trim undo/redo of the surviving steps (alignment / no-crash). */
   entriesAfterUndoRedo?: number
   totalAfterUndoRedo?: number
+  /** Select, reorder and macro ops: their step ids, then each step's size before and after a trim. */
+  topoStepIds?: number[]
+  topoSizesBefore?: number[]
+  topoSizesAfter?: number[]
 }
 
 function undoMemTest(): UndoMemTestResult {
@@ -187,6 +195,27 @@ function undoMemTest(): UndoMemTestResult {
     result.entriesAfterUndoRedo = log.entryCount()
     result.totalAfterUndoRedo = log.totalMemSize()
     mesh.regenTreeBatch()
+
+    // The macro is left as a cancelled grab leaves it: the extrude ran and the grab did not.
+    const select = new SelectAllLiteMeshOp()
+    select.inputs.mode.setValue(0)
+    const reorder = new ReorderLocalityOp()
+    const macro = LiteMeshExtrudeRegionOp.invoke(ctx, {transform: true}) as ToolMacro<ToolContext>
+    const topoOps: ToolOp[] = [select, reorder, macro]
+    result.topoStepIds = [select, reorder, macro.tools[0]].map((op) => {
+      op.exec(ctx)
+      return log.lastStepId()
+    })
+    macro._ran = 1
+    result.topoSizesBefore = result.topoStepIds.map((id) => log.stepMemSize(id))
+
+    // Ops with no step fill the three places a trim always keeps.
+    for (const op of [...topoOps, mkOp(-1), mkOp(-1), mkOp(-1)]) {
+      stack.push(op as (typeof stack)[number])
+      stack.cur++
+    }
+    stack.limitMemory(1024, ctx)
+    result.topoSizesAfter = result.topoStepIds.map((id) => log.stepMemSize(id))
 
     result.ok = true
   } catch (err) {
