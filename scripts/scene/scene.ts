@@ -321,7 +321,7 @@ export const SceneRecalcFlags = {
   OBJECTS: 1, //update flat object list
 }
 
-import messageBus from '../core/bus.js'
+import messageBus, {type BusMessage} from '../core/bus.js'
 import type {INodeSocketSet} from '../core/graph'
 import type {ToolContext, ViewContext} from '../core/context'
 import type {StructReader} from '../path.ux/scripts/util/nstructjs'
@@ -428,31 +428,21 @@ propIslandOnly : bool;
 
     this.toolmode_i = Scene.toolModeProp.enum.values['object'] as number
 
-    const busgetter = () => {
-      if (!peekAppState()?.datalib) {
-        // app state is still bootstrapping
-        return this
-      }
-
-      //check if scene is still in datalib
-      const block = getAppState().datalib.get(this.lib_id)
-      if (block !== this) {
-        //  return undefined
-      }
-
-      return this
-    }
+    // The bus lives as long as the app, so it must not keep a closed project's scene alive
+    const ref = new WeakRef(this)
 
     messageBus.subscribe(
-      busgetter,
+      () => ref.deref(),
       ToolMode,
-      () => {
-        // Scene.toolModeProp should have been updated already
-        const key = Scene.toolModeProp.enum.keys[this.toolmode_i]
-        this.toolmode_i = Scene.toolModeProp.enum.values[key] as number
+      (msg: BusMessage<Scene>) => {
+        const scene = msg.target!
 
-        if (this.toolmode_i === undefined) {
-          this.switchToolMode(0)
+        // Scene.toolModeProp should have been updated already
+        const key = Scene.toolModeProp.enum.keys[scene.toolmode_i]
+        scene.toolmode_i = Scene.toolModeProp.enum.values[key] as number
+
+        if (scene.toolmode_i === undefined) {
+          scene.switchToolMode(0)
         }
       },
       ['REGISTER', 'UNREGISTER'],

@@ -176,8 +176,9 @@ export class MessageBus {
   validateSubscribers(): void {
     for (const sb of new Set(this.subscribers)) {
       if (!sb.getter()) {
+        // Never log the subscriber itself, the console would keep its owner alive
         // eslint-disable-next-line no-console
-        console.warn('Dead subscriber', sb)
+        console.warn('Dead subscriber', sb.events.join(','))
         this.subscribers.remove(sb)
       }
     }
@@ -272,7 +273,7 @@ export class MessageBus {
       if (!subscriber) {
         //dead owner
         // eslint-disable-next-line no-console
-        console.warn('Dead subscriber', sb)
+        console.warn('Dead subscriber', sb.events.join(','))
         if (!del) {
           del = [sb]
         } else {
