@@ -134,6 +134,21 @@ function hex(bytes: Uint8Array): string {
  * surface's mid-stroke hatches. */
 let activeController: GpuStrokeController | undefined = undefined
 
+/** The strokes whose session is open: the live one, and finished ones that wait for a readback. */
+const openControllers = new Set<GpuStrokeController>()
+
+/**
+ * Cancels the open strokes on `mesh`, or all of them without a mesh. A session holds plain
+ * pointers to its mesh and undo log, so call this before either is freed.
+ */
+export function cancelGpuStrokes(mesh?: LiteMesh): void {
+  for (const controller of [...openControllers]) {
+    if (mesh === undefined || controller.mesh === mesh) {
+      controller.cancel()
+    }
+  }
+}
+
 /** Cross-stroke scatter-table cache (plan §3/§7): the corner->vert map upload
  * (~4 B/corner — tens of MB at 5M tris) is paid only when the spatial GPU
  * layout generation moves; per-stroke work is just re-resolving the node VBOs
@@ -172,10 +187,11 @@ export class GpuStrokeController {
    * Undo/redo arriving mid-await chain onto it. */
   completion: Promise<void> = Promise.resolve()
 
-  private mesh: LiteMesh
+  readonly mesh: LiteMesh
   private chain: Promise<void> = Promise.resolve()
   private readbackQueued = false
   private finished = false
+  private cancelled = false
   private debug: GpuBrushDebug
 
   /**
@@ -279,6 +295,7 @@ export class GpuStrokeController {
     this.debug = debug
     this.debug.lastStats = stroke.stats
     activeController = this
+    openControllers.add(this)
   }
 
   /**
@@ -385,6 +402,9 @@ export class GpuStrokeController {
       }
       // Sync the CPU mesh from the GPU co first (LIVE_CO is the reference).
       const co = await this.stroke.readCo()
+      if (this.cancelled) {
+        return {checked: false, reason: 'stroke cancelled'}
+      }
       if (!co) {
         return {checked: false, reason: 'readback failed'}
       }
@@ -412,6 +432,9 @@ export class GpuStrokeController {
       const got = new Float32Array(staging.getMappedRange(0, byteLen).slice(0))
       staging.unmap()
       staging.destroy()
+      if (this.cancelled) {
+        return {checked: false, reason: 'stroke cancelled'}
+      }
 
       const mapBytes = this.wasm.GpuBrush_data(this.session, GpuBrushData.SCATTER_MAP).slice()
       const map = new Uint32Array(mapBytes.buffer, 0, mapBytes.byteLength / 4)
@@ -499,8 +522,34 @@ export class GpuStrokeController {
   abort() {
     this.finished = true
     activeController = undefined
-    this.wasm.GpuBrush_free(this.session)
+    this.freeSession()
     this.stroke.destroy()
+  }
+
+  /** Frees the session at once and drops the stroke's result. Work that is already queued
+   * runs on, but touches neither the mesh nor the undo log. */
+  cancel() {
+    this.finished = true
+    this.cancelled = true
+    if (activeController === this) {
+      activeController = undefined
+    }
+    this.freeSession()
+    void this.enqueue(async () => this.stroke.destroy())
+  }
+
+  /** Does nothing once the session is closed. */
+  private freeSession() {
+    if (openControllers.delete(this)) {
+      this.wasm.GpuBrush_free(this.session)
+    }
+  }
+
+  /** Writes `co` to the mesh, if there is one, and frees the session. */
+  private endSession(co: Float32Array | null) {
+    if (openControllers.delete(this)) {
+      this.wasm.GpuBrush_endStroke(this.session, co, null)
+    }
   }
 
   /** Mid-stroke CPU sync for the debug surface: readback + applyCo + spatial
@@ -520,13 +569,17 @@ export class GpuStrokeController {
    * write + dirty + free) → mesh refresh → `tail` (the op's endStep/dispose
    * sequence). In shadow mode the CPU already owns the mesh, so the session is
    * freed without an apply. `tail` runs exactly once, even on GPU failure.
+   * When it gets `cancelled`, the stroke's mesh or undo log may be gone.
    * Returns the completion promise (also stored on `.completion`).
    */
-  finish(tail: () => void): Promise<void> {
+  finish(tail: (cancelled: boolean) => void): Promise<void> {
     this.finished = true
     activeController = undefined
     this.completion = this.enqueue(async () => {
       try {
+        if (this.cancelled) {
+          return
+        }
         if (!this.shadow && this.debug.selfCheckNext && this.stroke.stats.gpuResident) {
           // §9.6 hook: check the scatter output against the CPU gather before
           // the final apply refreshes the VBOs from the CPU mesh.
@@ -535,9 +588,12 @@ export class GpuStrokeController {
         }
         if (this.shadow) {
           // CPU path owns the mesh; drop the GPU side.
-          this.wasm.GpuBrush_free(this.session)
+          this.freeSession()
         } else {
           const co = this.stroke.valid ? await this.stroke.readCo() : null
+          if (this.cancelled) {
+            return
+          }
           if (this.stroke.stats.tripwireTripped) {
             // §9.4: a poisoned buffer must never reach the mesh or the undo
             // step — finish from the CPU state (per-dab applies already
@@ -545,7 +601,7 @@ export class GpuStrokeController {
             // is to keep whatever the mesh already holds).
             // eslint-disable-next-line no-console
             console.warn('[gpu-brush] tripwire tripped — discarding final GPU readback')
-            this.wasm.GpuBrush_endStroke(this.session, null, null)
+            this.endSession(null)
           } else if (co) {
             const fixture = this.stroke.captureFixture(co)
             if (fixture) {
@@ -553,17 +609,17 @@ export class GpuStrokeController {
               // eslint-disable-next-line no-console
               console.warn('[gpu-brush] stroke fixture captured (DEBUG.gpuBrush.lastFixture)')
             }
-            this.wasm.GpuBrush_endStroke(this.session, co, null)
+            this.endSession(co)
           } else {
             // GPU died mid-stroke: per-dab applies (if any) already landed
             // consistent geometry; endStroke(null) just frees.
-            this.wasm.GpuBrush_endStroke(this.session, null, null)
+            this.endSession(null)
           }
           this.refreshMesh()
         }
       } finally {
         this.stroke.destroy()
-        tail()
+        tail(this.cancelled)
       }
     })
     // Test/report seam: the headless harness awaits this before reading

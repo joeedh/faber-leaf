@@ -28,7 +28,7 @@ import {PaintSample, SymAxisMap} from './stroke_base.js'
 import type {View3D} from '../../../../scripts/editors/view3d/view3d'
 import {view3dProject, view3dUnproject} from '../../../../scripts/editors/view3d/view3d_base'
 import {FeatureFlags, getAppState, peekAppState} from '@framework/api'
-import {GpuStrokeController} from './sculptcore_gpu_stroke'
+import {cancelGpuStrokes, GpuStrokeController} from './sculptcore_gpu_stroke'
 
 /** Vert page-spread ratio above which the opt-in stroke-end auto-defrag
  * (`sculptcore.auto_defrag`) compacts the mesh layout. 1.0 = perfectly compact. */
@@ -164,6 +164,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
   static resetMeshLog(): void {
     const log = SculptPaintOp.meshLog
     if (log) {
+      cancelGpuStrokes()
       SculptPaintOp.meshLog = undefined
       log[Symbol.dispose]()
       SculptPaintOp.ensureMeshLog()
@@ -235,7 +236,13 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
    * arriving mid-await must wait for the step to close (plan §11). */
   private afterGpuCompletion(fn: () => void): void {
     if (this.gpuCompletion) {
-      void this.gpuCompletion.then(fn)
+      const log = SculptPaintOp.meshLog
+      void this.gpuCompletion.then(() => {
+        // the log is replaced when another project is opened
+        if (SculptPaintOp.meshLog === log) {
+          fn()
+        }
+      })
     } else {
       fn()
     }
@@ -859,11 +866,39 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
         // Final readback -> GpuBrush_endStroke -> the same tail as the CPU
         // path, all on the stroke's serialized chain. Undo/redo arriving
         // before it lands wait on gpuCompletion (plan §11).
-        this.gpuCompletion = gpu.finish(() => this.finishStrokeTail(ctx))
+        const log = SculptPaintOp.meshLog
+        this.gpuCompletion = gpu.finish((cancelled) => {
+          if (cancelled) {
+            this.finishCancelledStroke(log)
+          } else {
+            this.finishStrokeTail(ctx)
+          }
+        })
         return
       }
     }
     this.finishStrokeTail(ctx)
+  }
+
+  /** The mesh of the stroke is gone. `log` is the undo log that the stroke wrote to. */
+  private finishCancelledStroke(log: MeshLog | undefined): void {
+    if (log && log === SculptPaintOp.meshLog && this.inStep) {
+      // the GPU ran the dabs, so the executor has nothing left to write to the mesh
+      this.executor?.endStep()
+    }
+    this.inStep = false
+    this.disposeStrokeHandles()
+  }
+
+  private disposeStrokeHandles(): void {
+    if (this.brushProgram) {
+      this.brushProgram[Symbol.dispose]()
+      this.brushProgram = undefined
+    }
+    if (this.dynTopoParams) {
+      this.dynTopoParams[Symbol.dispose]()
+      this.dynTopoParams = undefined
+    }
   }
 
   private finishStrokeTail(ctx: ToolContext): void {
@@ -892,14 +927,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
       // The executor closes the step it opened in openStep (forwards to meshLog).
       this.executor?.endStep()
     }
-    if (this.brushProgram) {
-      this.brushProgram[Symbol.dispose]()
-      this.brushProgram = undefined
-    }
-    if (this.dynTopoParams) {
-      this.dynTopoParams[Symbol.dispose]()
-      this.dynTopoParams = undefined
-    }
+    this.disposeStrokeHandles()
     // Dyntopo changes the seam/feature topology; refresh the overlay batch.
     if (mesh instanceof LiteMesh) {
       mesh.markSeamsDirty()
@@ -1260,7 +1288,10 @@ export function runSculptcoreStroke(opts: {
   if (gpu && !gpu.shadow) {
     // Final readback + endStroke apply + endStep, on the stroke's serialized
     // chain; callers await `completion` before reading geometry.
-    const completion = gpu.finish(() => {
+    const completion = gpu.finish((cancelled) => {
+      if (cancelled) {
+        return
+      }
       wasmExec.endStep()
       mesh.multiresWriteback()
       mesh.regenTreeBatch()

@@ -68,6 +68,7 @@ import {
 } from '../../../../scripts/webgpu/stencil_compute'
 import type {Pipeline} from '../../../../scripts/webgpu/pipeline'
 import {wgslForSpatialShader} from './litemesh_wgsl'
+import {cancelGpuStrokes} from './sculptcore_gpu_stroke'
 
 /**
  * Which per-element attributes the LiteMesh surface is colored by in the
@@ -4041,6 +4042,7 @@ export class LiteMesh extends SceneObjectData {
    * each handle so a double-remove can't double-free.
    */
   destroy(): void {
+    cancelGpuStrokes(this)
     this.drawBatchExecutor?.dispose()
     this.drawBatchExecutor = undefined
     this.drawBatchExecutorGPU?.dispose()

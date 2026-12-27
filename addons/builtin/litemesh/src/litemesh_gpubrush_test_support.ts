@@ -12,13 +12,13 @@
  * microtask chain, no screen-tick).
  */
 
-import {FeatureFlags, peekAppState} from '@framework/api'
+import {FeatureFlags, getAppState, peekAppState} from '@framework/api'
 import {getActiveWebGpuContext} from '../../../../scripts/render/queue_factory'
 import {ensureGpuBrushDebug} from './sculptcore_gpu_stroke'
 import {LiteMesh} from './litemesh'
 import {readGpuBuffer} from './litemesh_brushtest_support'
 import {SculptTools} from '../../../../scripts/brush/brush_enums'
-import {runSculptcoreStroke} from './sculptcore_ops'
+import {runSculptcoreStroke, SculptPaintOp} from './sculptcore_ops'
 import type {SculptBrush} from '../../../../scripts/brush/brush'
 
 interface Fingerprint {
@@ -334,5 +334,107 @@ async function gpuBrushTestAndStore(opts: TestOpts = {}): Promise<GpuBrushTestRe
 }
 
 ;(globalThis as {__gpuBrushTest?: typeof gpuBrushTestAndStore}).__gpuBrushTest = gpuBrushTestAndStore
+
+export interface GpuBrushOpenFileResult {
+  /** GPU dispatches of the stroke that was still finishing. */
+  dispatches: number
+  /** Calls that closed the stroke's session: before the file was open, and after. */
+  closedBefore: string[]
+  closedAfter: string[]
+  /** Undo steps in the log before the stroke's readback landed, and after. */
+  stepsBefore: number
+  stepsAfter: number
+  /** How far the opened mesh moved while the readback landed. */
+  openedMoved: number
+  /** How far a stroke in the opened file moved its mesh, and what its undo left. */
+  nextMoved: number
+  nextUndoDiff: number
+}
+
+/** Opens a file while a GPU stroke waits for its last readback, then strokes in that file. */
+async function gpuBrushOpenFileTest(): Promise<GpuBrushOpenFileResult> {
+  const app = getAppState()
+  const activeMesh = () => app.ctx.object!.data as LiteMesh
+  const coords = () => new Float32Array(activeMesh().dumpVertCo().co.flat())
+  const deadline = performance.now() + 15000
+  while (!getActiveWebGpuContext()?.device) {
+    if (performance.now() > deadline) {
+      throw new Error('the WebGPU device never initialized')
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+  }
+
+  const tester = window._sculptcoreStrokeTester
+  const debug = ensureGpuBrushDebug()
+  const wasm = activeMesh().wasm
+  const {GpuBrush_endStroke, GpuBrush_free} = wasm
+  const flagWas = FeatureFlags.get('sculptcore.gpu_brush') as boolean
+  const closed: string[] = []
+
+  wasm.GpuBrush_endStroke = (...args: Parameters<typeof GpuBrush_endStroke>) => {
+    closed.push(args[1] ? 'write' : 'end')
+    GpuBrush_endStroke.apply(wasm, args)
+  }
+  wasm.GpuBrush_free = (...args: Parameters<typeof GpuBrush_free>) => {
+    closed.push('free')
+    GpuBrush_free.apply(wasm, args)
+  }
+
+  const stroke = () => {
+    tester.frameMeshInCamera()
+    return tester.runStroke({
+      points: [
+        [0.5, 0.5],
+        [0.56, 0.47],
+        [0.62, 0.44],
+      ],
+      radius    : 60,
+      sculptTool: SculptTools.KELVINLET,
+    })
+  }
+
+  try {
+    FeatureFlags.set('sculptcore.gpu_brush', true)
+    debug.allowNonModal = true
+    app.ctx.scene.switchToolMode('sculptcore')
+    const file = app.createFile({save_toolstack: false, save_screen: true, compress: false})
+    await window.redraw_viewport_p(true)
+
+    const {tool} = await stroke()
+    const dispatches = debug.lastStats?.dispatches ?? 0
+    const closedBefore = closed.splice(0)
+    app.loadFile(file.slice(0))
+    const opened = coords()
+    const stepsBefore = SculptPaintOp.meshLog!.entryCount()
+    await tool.gpuCompletion
+    const closedAfter = closed.splice(0)
+    const stepsAfter = SculptPaintOp.meshLog!.entryCount()
+    const openedMoved = maxAbsDiff(opened, coords())
+
+    await window.redraw_viewport_p(true)
+    app.ctx.scene.switchToolMode('sculptcore')
+    const next = await stroke()
+    await next.tool.gpuCompletion
+    const nextMoved = maxAbsDiff(opened, coords())
+    await tester.undo()
+    const nextUndoDiff = maxAbsDiff(opened, coords())
+    return {
+      dispatches,
+      closedBefore,
+      closedAfter,
+      stepsBefore,
+      stepsAfter,
+      openedMoved,
+      nextMoved,
+      nextUndoDiff,
+    }
+  } finally {
+    Object.assign(wasm, {GpuBrush_endStroke, GpuBrush_free})
+    FeatureFlags.set('sculptcore.gpu_brush', flagWas)
+    debug.allowNonModal = false
+  }
+}
+
+;(globalThis as {__gpuBrushOpenFileTest?: typeof gpuBrushOpenFileTest}).__gpuBrushOpenFileTest = gpuBrushOpenFileTest
 
 export {gpuBrushTest}
