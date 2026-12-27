@@ -2,7 +2,7 @@
 
 import './feature-flag'
 import {ViewContext} from './context'
-import {AppToolStack} from './toolstack'
+import {AppToolStack, registerToolStructs} from './toolstack'
 import '../editors/node/MaterialEditor'
 import '../addon/addon'
 import {tileManager} from '../image/gpuimage'
@@ -338,6 +338,11 @@ export class AppState {
     header.string(cconst.FILE_MAGIC)
     header.uint16(cconst.APP_VERSION)
     header.uint16(compflag)
+
+    if (args.save_toolstack) {
+      // registers the tools' classes, which the schema below has to include
+      this.toolstack._save()
+    }
 
     const buf = nstructjs.write_scripts()
 
@@ -764,6 +769,10 @@ export class AppState {
     const len = file.int32()
     const structs = file.string(len)
 
+    if (this.fileHasToolStack(file)) {
+      registerToolStructs(this.api)
+    }
+
     const istruct = new nstructjs.STRUCT()
 
     // Rewrite legacy bare/mangled struct names (from the old nstructjs.inherit
@@ -865,6 +874,21 @@ export class AppState {
     }
 
     return undefined
+  }
+
+  /** Whether one of the blocks from the reader's position on is a tool stack. Does not move the reader. */
+  private fileHasToolStack(file: BinaryReader): boolean {
+    const start = file.i
+    let found = false
+
+    while (!found && !file.at_end()) {
+      found = file.string(4) === BlockTypes.TOOLSTACK
+      const length = file.int32()
+      file.i += length
+    }
+
+    file.i = start
+    return found
   }
 
   loadFile_readBlocks(filectx: FileContext): void {

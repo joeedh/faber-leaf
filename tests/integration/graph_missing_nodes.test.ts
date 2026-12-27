@@ -5,7 +5,7 @@
  * The real placeholder wiring lives in scripts/core/graph.ts (MissingNode /
  * MissingNodeSocket) + scripts/core/missing_addon.ts (the onUnknownClass /
  * onSerializeUnknown hooks, applyMissingAddonHooks, registerMissingStructGlobally,
- * reinjectGraphGetters). Those modules transitively import path.ux, which the
+ * reinjectGetters). Those modules transitively import path.ux, which the
  * jsdom/swc harness can't transform (see node_editor_ops.test.ts / isect_frustum
  * test) — so they can't be imported here. Instead this drives the *same*
  * nstructjs engine the app bundles (the `nstructjs` workspace package =
@@ -25,7 +25,7 @@
  *   3. `write_scripts(include_code=false)` strips the `| getter` transforms, so
  *      the save path packs object-valued fields (`edges`) as raw objects where
  *      ints are expected — reinjecting the base getter onto the registered
- *      schema restores correct object→int packing (reinjectGraphGetters).
+ *      schema restores correct object→int packing (reinjectGetters).
  */
 
 import fs from 'node:fs'
@@ -198,7 +198,7 @@ describeOnce('unknown graph node/socket preservation seam', () => {
     expect(edgesField.get).toBeUndefined()
 
     // Reinject from a manager whose base Sock schema is UNSTRIPPED — the real
-    // reinjectGraphGetters copies from the global manager, never the per-file
+    // reinjectGetters copies from the global manager, never the per-file
     // istruct (whose base schema parse_structs just overwrote with the stripped
     // version). reload.structs['Sock'] is stripped here, so use a fresh source.
     const baseProvider = makeFullManager()

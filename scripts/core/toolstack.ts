@@ -1,11 +1,24 @@
-import {ToolStack, UndoFlags} from '../path.ux/scripts/pathux.js'
-import type {ToolOpAny, ToolStartOptions, IToolOpConstructor} from '../path.ux/scripts/pathux.js'
+import {ToolStack, UndoFlags, reportIfRefused} from '../path.ux/scripts/pathux.js'
+import type {DataAPI, ToolOpAny, ToolStartOptions, IToolOpConstructor} from '../path.ux/scripts/pathux.js'
 import type {ToolContext} from './context.js'
 
 /**
- * The app's undo stack. Adds three things to path.ux's ToolStack: the undo
+ * Registers every tool of `api` with nstructjs. path.ux does that only when it saves
+ * a tool stack, so a stack loaded before any save would find none of its classes.
+ */
+export function registerToolStructs(api: DataAPI): void {
+  for (const registry of api.registries) {
+    for (const cls of registry.classes) {
+      cls._regWithNstructjs(cls)
+    }
+  }
+}
+
+/**
+ * The app's undo stack. Adds four things to path.ux's ToolStack: the undo
  * memory limit follows AppSettings, every edit bumps `state.changeId` so the
- * autosave dirty gate fires, and trimming the stack nudges the GC.
+ * autosave dirty gate fires, trimming the stack nudges the GC, and a refused
+ * undo or redo shows its reason to the user.
  */
 export class AppToolStack extends ToolStack<ToolContext> {
   constructor(ctx?: ToolContext) {
@@ -75,7 +88,7 @@ export class AppToolStack extends ToolStack<ToolContext> {
   override async undo(): Promise<void> {
     this._syncSettings()
     const before = this.cur
-    await super.undo()
+    await this._reportRefusal(super.undo())
 
     if (this.cur !== before) {
       this._markChanged()
@@ -85,10 +98,20 @@ export class AppToolStack extends ToolStack<ToolContext> {
   override async redo(): Promise<void> {
     this._syncSettings()
     const before = this.cur
-    await super.redo()
+    await this._reportRefusal(super.redo())
 
     if (this.cur !== before) {
       this._markChanged()
+    }
+  }
+
+  /** Shows the reason if `step` was refused, and still throws it to the caller. */
+  private async _reportRefusal(step: Promise<void>): Promise<void> {
+    try {
+      await step
+    } catch (error) {
+      reportIfRefused(error, this.ctx)
+      throw error
     }
   }
 

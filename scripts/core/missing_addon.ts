@@ -14,7 +14,7 @@
  *   1. MissingDataBlock — populated in `appstate.ts`'s explicit DataBlock
  *      load path; the bytes + class name are already in hand there. Stored
  *      as opaque bytes.
- *   2. MissingToolMode / OpaqueCustomDataElem — populated via the patched
+ *   2. MissingToolMode / MissingToolOp / OpaqueCustomDataElem — populated via the patched
  *      nstructjs `onUnknownClass` hook. The hook returns the placeholder
  *      class; nstructjs then walks the *file's* schema fields, depositing
  *      each value on the placeholder by name (so the placeholder carries
@@ -24,7 +24,8 @@
  */
 
 import {DataBlock, setMissingDataBlockType} from './lib_api.js'
-import {nstructjs} from '../path.ux/scripts/pathux.js'
+import {nstructjs, ToolFlags, ToolOp} from '../path.ux/scripts/pathux.js'
+import type {Refusal} from '../path.ux/scripts/pathux.js'
 import {ToolMode} from '../editors/view3d/view3d_toolmode.js'
 import {MissingNode, MissingNodeSocket} from './graph.js'
 import {registerDataAPI} from '../data_api/api_define_registry.js'
@@ -243,12 +244,67 @@ MissingToolMode {
 // instantiated by the onUnknownClass hook for round-tripping serialized data.
 
 // ----------------------------------------------------------------------------
+// MissingToolOp — placeholder for a ToolOp that this build does not have
+// ----------------------------------------------------------------------------
+
+/**
+ * Stand-in for a tool in a saved tool stack whose class isn't registered, because
+ * its addon isn't loaded or the tool was removed. Keeps the tool's inputs and
+ * outputs so a re-save writes them back under the original class name. Refuses
+ * undo, redo and rerun, since it cannot do what the original tool did.
+ */
+export class MissingToolOp extends ToolOp {
+  _origClsname: string = ''
+
+  static tooldef() {
+    return {
+      uiname     : 'Missing Tool',
+      toolpath   : 'app.__missing_tool',
+      description: 'Placeholder for a saved tool that this version of the app does not have.',
+      // private, so LastToolPanel does not offer the inputs for editing
+      flag       : ToolFlags.PRIVATE,
+      inputs     : {},
+      outputs    : {},
+    }
+  }
+
+  static STRUCT = nstructjs.inlineRegister(
+    this,
+    `
+app.MissingToolOp {
+  _origClsname : string;
+}
+  `
+  )
+
+  // can only come from a saved tool stack
+  static canRun() {
+    return false
+  }
+
+  override historyPreflight(): Refusal {
+    return {reason: `This version of the app does not have the tool ${this._origClsname}`}
+  }
+
+  override genToolString(): string {
+    return `Missing tool: ${this._origClsname}`
+  }
+
+  override calcUndoMem(): number {
+    return 0
+  }
+}
+
+// ----------------------------------------------------------------------------
 // An opaque custom-data placeholder is supplied by whichever addon defines an
 // attribute base class, through `registerOpaqueCustomDataElem` (above), so the
 // hook below can hand it back from `onUnknownClass`.
 // ----------------------------------------------------------------------------
 // nstructjs hooks
 // ----------------------------------------------------------------------------
+
+/** nstructjs's mark for a class it made to stand in for one that is not registered. */
+const PARSE_STRUCTS_DUMMY = Symbol.for('nstructjs.parseStructsDummy')
 
 // nstructjs schema (NStruct) and manager shapes — the public typings don't
 // expose these internals; cast to permissive local shapes.
@@ -313,6 +369,8 @@ function registerMissingStructGlobally(clsname: string, fileSchema: FileSchema):
   dummy.newSTRUCT = function (this: new () => unknown) {
     return new this()
   }
+  // so that the next file with this class reaches onUnknownClass as well
+  ;(dummy as unknown as Record<symbol, boolean>)[PARSE_STRUCTS_DUMMY] = true
 
   manager.structs[clsname] = fileSchema
   manager.struct_cls[clsname] = dummy
@@ -355,15 +413,11 @@ export function preserveMissingBlockSchemas(istruct: unknown): void {
  * Re-attach the base graph save-getters that `write_scripts(include_code=false)`
  * stripped from the embedded file schema. Without them the writer packs live
  * objects where ints/arrays are expected (see plan "Why getter re-injection is
- * needed"). Getter strings are copied by field name from the live base schema
- * (`graph.Node` / `graph.NodeSocketType`), which retains them.
+ * needed"). Getter strings are copied by field name from the live schema of the
+ * base class `baseName`, which retains them.
  */
-function reinjectGraphGetters(fileSchema: FileSchema, kind: 'node' | 'socket'): void {
-  const manager = getManager()
-  const baseName = kind === 'node' ? 'graph.Node' : 'graph.NodeSocketType'
-  const fieldNames = kind === 'node' ? ['inputs', 'outputs'] : ['node', 'edges']
-
-  const base = manager.structs[baseName]
+function reinjectGetters(fileSchema: FileSchema, baseName: string, fieldNames: string[]): void {
+  const base = getManager().structs[baseName]
   if (!base) {
     return
   }
@@ -379,7 +433,7 @@ function reinjectGraphGetters(fileSchema: FileSchema, kind: 'node' | 'socket'): 
 
 /**
  * Installs the onUnknownClass + onSerializeUnknown hooks on nstructjs's
- * global manager so that unknown Node / NodeSocketType / ToolMode /
+ * global manager so that unknown Node / NodeSocketType / ToolOp / ToolMode /
  * CustomDataElem subclasses are preserved instead of crashing the load. Must be
  * called once at app start, before any file is loaded.
  *
@@ -398,15 +452,22 @@ export function installMissingAddonHooks(): void {
     // Graph socket: socketName + edges + socketType.
     if (names.has('socketName') && names.has('edges') && names.has('socketType')) {
       registerMissingStructGlobally(clsname, fileSchema)
-      reinjectGraphGetters(fileSchema, 'socket')
+      reinjectGetters(fileSchema, 'graph.NodeSocketType', ['node', 'edges'])
       return MissingNodeSocket
     }
 
     // Graph node: inputs + outputs + graph_ui_pos.
     if (names.has('inputs') && names.has('outputs') && names.has('graph_ui_pos')) {
       registerMissingStructGlobally(clsname, fileSchema)
-      reinjectGraphGetters(fileSchema, 'node')
+      reinjectGetters(fileSchema, 'graph.Node', ['inputs', 'outputs'])
       return MissingNode
+    }
+
+    // ToolOp: inputs + outputs, without the graph_ui_pos of a graph node.
+    if (names.has('inputs') && names.has('outputs')) {
+      registerMissingStructGlobally(clsname, fileSchema)
+      reinjectGetters(fileSchema, 'toolsys.ToolOp', ['inputs', 'outputs'])
+      return MissingToolOp
     }
 
     // Mesh CustomDataElem subclass (mesh.* + CustomData), if the placeholder
