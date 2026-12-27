@@ -159,6 +159,17 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     return SculptPaintOp.meshLog!
   }
 
+  /** Replaces the log with an empty one. A new one is made at once, because a stroke
+   * without a log opens no undo step. */
+  static resetMeshLog(): void {
+    const log = SculptPaintOp.meshLog
+    if (log) {
+      SculptPaintOp.meshLog = undefined
+      log[Symbol.dispose]()
+      SculptPaintOp.ensureMeshLog()
+    }
+  }
+
   /** Build (or reuse) the executor + wasmBrush so the step can be opened via
    * `executor.beginStep` before the first dab. Sets the shared meshLog on it;
    * later dabs reuse the same executor through getBrush. */

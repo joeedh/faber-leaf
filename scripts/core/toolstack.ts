@@ -2,6 +2,7 @@ import {ToolOp, ToolStack, UndoFlags, reportIfRefused} from '../path.ux/scripts/
 import type {DataAPI, ToolOpAny, ToolStartOptions, IToolOpConstructor} from '../path.ux/scripts/pathux.js'
 import type {StructReader} from '../path.ux/scripts/util/nstructjs.js'
 import type {ToolContext} from './context.js'
+import {clearUndoStorage} from './undo_storage.js'
 
 /**
  * Registers every tool of `api` with nstructjs. path.ux does that only when it saves
@@ -51,8 +52,9 @@ function trackLoadedTool(tool: ToolOpAny): void {
  * The app's undo stack. Adds these things to path.ux's ToolStack: the undo
  * memory limit follows AppSettings, every edit bumps `state.changeId` so the
  * autosave dirty gate fires, trimming the stack nudges the GC, a refused undo,
- * redo or rerun shows its reason to the user, and a step read from a file
- * refuses undo until it has run again.
+ * redo or rerun shows its reason to the user, a step read from a file refuses
+ * undo until it has run again, and a reset clears the undo data that addons keep
+ * outside their tools.
  */
 export class AppToolStack extends ToolStack<ToolContext> {
   constructor(ctx?: ToolContext) {
@@ -68,6 +70,11 @@ export class AppToolStack extends ToolStack<ToolContext> {
     for (const tool of this) {
       trackLoadedTool(tool)
     }
+  }
+
+  override reset(ctx?: ToolContext): void {
+    super.reset(ctx)
+    clearUndoStorage()
   }
 
   _syncSettings(ctx: ToolContext = this.ctx): this {

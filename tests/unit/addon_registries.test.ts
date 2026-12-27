@@ -13,6 +13,7 @@
 import fs from 'fs'
 import path from 'path'
 import {fileURLToPath} from 'url'
+import {jest} from '@jest/globals'
 
 import {
   _resetFileFormatsForTests,
@@ -37,8 +38,35 @@ import {
   unregisterUVSource,
   uvSourceFor,
 } from '../../scripts/core/uv_sources'
+import {clearUndoStorage, registerUndoStorage, unregisterUndoStorage} from '../../scripts/core/undo_storage'
 
 const ADDON_BASE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../scripts/addon/addon_base.ts')
+
+describe('undo storages', () => {
+  test('clearing runs every registered storage, also after one fails', () => {
+    const cleared: string[] = []
+    const failing = () => {
+      cleared.push('failing')
+      throw new Error('expected by the test')
+    }
+    const working = () => {
+      cleared.push('working')
+    }
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    registerUndoStorage(failing, 'failing')
+    registerUndoStorage(working, 'working')
+    clearUndoStorage()
+    expect(cleared).toEqual(['failing', 'working'])
+    expect(logged).toHaveBeenCalledTimes(1)
+    logged.mockRestore()
+
+    unregisterUndoStorage(failing)
+    unregisterUndoStorage(working)
+    clearUndoStorage()
+    expect(cleared).toHaveLength(2)
+  })
+})
 
 describe('file formats', () => {
   beforeEach(() => _resetFileFormatsForTests())
@@ -152,6 +180,7 @@ describe('AddonAPI registration is undoable', () => {
     'registerKeymapEntries',
     'registerContextStruct',
     'registerLegacyStructNames',
+    'registerUndoStorage',
   ]
 
   test('every §9 case exists as a method', () => {

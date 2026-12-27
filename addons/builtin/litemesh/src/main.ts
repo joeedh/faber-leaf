@@ -63,6 +63,8 @@ export function register(api: AddonAPI<IAddon>) {
     await engineReady
   }, 'litemesh: sculptcore engine')
 
+  api.registerUndoStorage(() => SculptPaintOp.resetMeshLog(), 'litemesh: mesh log')
+
   // Keep in sync with addons/builtin/litemesh/src/api.ts.
   api.exportNamespace('litemesh', {...litemesh, BoxModelToolMode, PaintToolModeBase, SculptCorePaintMode})
 

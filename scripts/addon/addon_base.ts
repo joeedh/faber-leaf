@@ -70,6 +70,7 @@ import {registerDataKind, unregisterDataKind, type IDataKindDescriptor} from '..
 import {registerDefaultScene, unregisterDefaultScene, type DefaultSceneBuilder} from '../core/default_file'
 import {registerTestScene, unregisterTestScene, type TestSceneBuilder} from '../core/test_scenes'
 import {registerBootTask, unregisterBootTask, type BootTask} from '../core/boot_tasks'
+import {registerUndoStorage, unregisterUndoStorage, type ClearUndoStorage} from '../core/undo_storage'
 import {FeatureFlagManager, FeatureFlags, defineFeatureFlagMember, type FeatureFlag} from '../core/feature-flag'
 import {registerFileMigrator, unregisterFileMigrator, type IFileMigrator} from '../core/file_migrations'
 import {registerFileFormat, unregisterFileFormat, type IFileFormat} from '../core/file_formats'
@@ -377,6 +378,15 @@ export class AddonAPI<T> {
   registerBootTask(fn: BootTask, label: string): void {
     registerBootTask(fn, label)
     this._undoRegistrations.push(() => unregisterBootTask(fn))
+  }
+
+  /**
+   * Undo data this addon keeps outside its tools. `clear` runs when the tool
+   * stack is reset, which is when a file is opened.
+   */
+  registerUndoStorage(clear: ClearUndoStorage, label: string): void {
+    registerUndoStorage(clear, label)
+    this._undoRegistrations.push(() => unregisterUndoStorage(clear))
   }
 
   /**
