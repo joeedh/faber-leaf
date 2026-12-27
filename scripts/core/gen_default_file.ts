@@ -158,7 +158,10 @@ export function genDefaultFile(appstate: AppState, dont_load_startup = 0) {
 
   const tool = new BasicFileOp()
 
+  appstate.datalib.destroy()
   appstate.datalib = new Library()
+  // the undo steps belong to the document that was open
+  appstate.toolstack.reset(appstate.ctx)
   runRootFileOp(appstate, tool)
 
   genDefaultScreen(appstate)
