@@ -26,8 +26,19 @@ interface ToolResult {
   undoStrokeDiff: number
 }
 
+interface ViewDragResult {
+  moved: number
+  startedEarly: boolean
+  stillRuns: boolean
+  diff: number
+}
+
 interface EvalResult {
   error?: string
+  twoQuickDrags: {stillRuns: boolean; entries: number; moves: number[]; undoDiff: number}
+  orbit: ViewDragResult
+  pan: ViewDragResult
+  zoom: ViewDragResult
   subdivide: ToolResult
   stroke: ToolResult
   dragThenSubdivide: Pick<ToolResult, 'closedBefore' | 'strokeMoved' | 'diff' | 'undoStrokeDiff'>
@@ -111,6 +122,20 @@ describeRun.each(backendTable(backends))('running a tool while a GPU stroke fini
     expect(tool.strokeMoved).toBeGreaterThan(1e-6)
     expect(tool.diff).toBeLessThan(1e-5)
     expect(tool.undoStrokeDiff).toBe(0)
+  })
+
+  test.each(['orbit', 'pan', 'zoom'] as const)('a quick %s moves the view and ends', (name) => {
+    const drag = result[name]
+    expect(drag.moved).toBeGreaterThan(1e-3)
+    expect(drag.startedEarly).toBe(false)
+    expect(drag.stillRuns).toBe(false)
+    expect(drag.diff).toBeLessThan(1e-5)
+  })
+
+  test('two quick drags make two strokes, which undo one at a time', () => {
+    const {stillRuns, entries, moves, undoDiff} = result.twoQuickDrags
+    expect({stillRuns, entries, undoDiff}).toEqual({stillRuns: false, entries: 3, undoDiff: 0})
+    expect(moves.map((move) => move > 1e-6)).toEqual([true, true, true])
   })
 
   test('a drag that ends before its stroke can start still makes its stroke', () => {

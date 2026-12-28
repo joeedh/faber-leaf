@@ -187,8 +187,6 @@ export abstract class StrokeDriverOp<
   }
 }
 
-const WAITING_EVENTS = ['pointermove', 'pointerup', 'pointercancel'] as const
-
 /** Turns the pointer's moves into the evenly spaced samples of a stroke. */
 export class StrokeHandler<Op extends StrokeDriverOp = StrokeDriverOp> extends ToolHandler<Op, ViewContext> {
   driver: IBrushStrokeDriver | undefined
@@ -197,38 +195,8 @@ export class StrokeHandler<Op extends StrokeDriverOp = StrokeDriverOp> extends T
   timer: number | undefined
   /** most recent raw pointer event; supplies modifiers/pressure to the driver */
   lastEvent: PointerEvent | undefined
-  /** What the pressed pointer did before the gesture could start. */
-  private waiting: PointerEvent[] = []
-  private readonly pressId: number | undefined
-
-  /** `press` starts the stroke, which may first wait for an earlier tool to finish. The caller
-   * calls `stopWaiting` once the toolstack has started the stroke or refused it. */
-  constructor(press?: PointerEvent) {
-    super()
-    this.pressId = press?.pointerId
-    if (press) {
-      for (const type of WAITING_EVENTS) {
-        window.addEventListener(type, this.hearWaiting, true)
-      }
-    }
-  }
-
-  private readonly hearWaiting = (e: PointerEvent): void => {
-    if (e.pointerId === this.pressId) {
-      this.waiting.push(e)
-    }
-  }
-
-  /** Stops collecting the events that come before the start, and returns them. */
-  stopWaiting(): PointerEvent[] {
-    for (const type of WAITING_EVENTS) {
-      window.removeEventListener(type, this.hearWaiting, true)
-    }
-    return this.waiting.splice(0)
-  }
 
   start(ctx: ViewContext, how?: GestureStart): void {
-    const waiting = this.stopWaiting()
     if (this.ended) {
       return
     }
@@ -237,16 +205,6 @@ export class StrokeHandler<Op extends StrokeDriverOp = StrokeDriverOp> extends T
 
     void super.start(ctx, how)
     this.timer = window.setInterval(() => this.flushDriver(), 5)
-
-    for (const e of waiting) {
-      if (e.type === 'pointermove') {
-        this.on_pointermove(e)
-      } else if (e.type === 'pointerup') {
-        this.on_pointerup(e)
-      } else {
-        this.end(true)
-      }
-    }
   }
 
   getInvertFromEvent(e: PointerEvent): boolean {

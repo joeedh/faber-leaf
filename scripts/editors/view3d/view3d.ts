@@ -1194,11 +1194,11 @@ View3D {
         window.redraw_viewport()
       } else if (docontrols && e.shiftKey && !e.ctrlKey) {
         const tool = new PanTool()
-        this.ctx.state.toolstack.execTool(this.ctx, tool)
+        this.ctx.state.toolstack.execTool(this.ctx, tool, undefined, {press: e})
         window.redraw_viewport()
       } else if (docontrols && e.ctrlKey && !e.shiftKey) {
         const tool = new ZoomTool()
-        this.ctx.state.toolstack.execTool(this.ctx, tool)
+        this.ctx.state.toolstack.execTool(this.ctx, tool, undefined, {press: e})
         window.redraw_viewport()
       }
 

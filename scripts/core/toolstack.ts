@@ -1,5 +1,11 @@
 import {ToolOp, ToolStack, UndoFlags, reportIfRefused} from '../path.ux/scripts/pathux.js'
-import type {DataAPI, ToolOpAny, ToolStartOptions, IToolOpConstructor} from '../path.ux/scripts/pathux.js'
+import type {
+  AnyToolHandler,
+  DataAPI,
+  ToolOpAny,
+  ToolStartOptions,
+  IToolOpConstructor,
+} from '../path.ux/scripts/pathux.js'
 import type {StructReader} from '../path.ux/scripts/util/nstructjs.js'
 import type {ToolContext} from './context.js'
 import {clearUndoStorage} from './undo_storage.js'
@@ -48,15 +54,71 @@ function trackLoadedTool(tool: ToolOpAny): void {
   }
 }
 
+export interface AppToolStartOptions extends ToolStartOptions {
+  /** The press that starts a drag, for a tool that is not given it as its event. */
+  press?: PointerEvent
+}
+
+const HELD_EVENTS = ['pointermove', 'pointerup', 'pointercancel'] as const
+
+/**
+ * Keeps what the pointer of `press` does until the returned function is called, which returns
+ * the events. A drag may have to wait for an earlier tool, and hears nothing before it starts.
+ */
+function holdPointer(press: PointerEvent): () => PointerEvent[] {
+  const held: PointerEvent[] = []
+  const hear = (e: PointerEvent): void => {
+    if (e.pointerId === press.pointerId) {
+      held.push(e)
+    }
+  }
+  for (const type of HELD_EVENTS) {
+    window.addEventListener(type, hear, true)
+  }
+
+  return () => {
+    for (const type of HELD_EVENTS) {
+      window.removeEventListener(type, hear, true)
+    }
+    return held
+  }
+}
+
+/** Returns the held events of a drag that has not started, and stops holding more. */
+const heldPointers = new WeakMap<ToolOpAny, () => PointerEvent[]>()
+
+/** Gives `handler` the events that came before it started. */
+function replayPointer(handler: AnyToolHandler, held: PointerEvent[]): void {
+  for (const e of held) {
+    if (handler.ended) {
+      return
+    }
+    if (e.type === 'pointermove') {
+      handler.on_pointermove?.(e)
+    } else if (e.type === 'pointerup') {
+      handler.on_pointerup?.(e)
+    } else if (handler.on_pointercancel) {
+      handler.on_pointercancel(e)
+    } else {
+      handler.on_cancel(e)
+    }
+  }
+}
+
 /**
  * The app's undo stack. Adds these things to path.ux's ToolStack: the undo
  * memory limit follows AppSettings, every edit bumps `state.changeId` so the
  * autosave dirty gate fires, trimming the stack nudges the GC, a refused undo,
  * redo or rerun shows its reason to the user, a step read from a file refuses
- * undo until it has run again, and a reset clears the undo data that addons keep
+ * undo until it has run again, a drag gets the pointer events that came while it
+ * waited for an earlier tool, and a reset clears the undo data that addons keep
  * outside their tools.
  */
 export class AppToolStack extends ToolStack<ToolContext> {
+  /** Pending until the last press has started its drag, and if the pointer has lifted by
+   * then, until that drag has ended. */
+  private _pressed: Promise<void> | undefined
+
   constructor(ctx?: ToolContext) {
     super(ctx)
 
@@ -110,13 +172,75 @@ export class AppToolStack extends ToolStack<ToolContext> {
     ctx: ToolContext,
     toolop: ToolOpAny,
     event?: PointerEvent,
-    options?: ToolStartOptions
+    options?: AppToolStartOptions
   ): Promise<void> {
     this._syncSettings(ctx)
-    await super.execTool(ctx, toolop, event, options)
+
+    const press = options?.press ?? event
+    if (press) {
+      await this._execPress(ctx, toolop, press, event, options)
+    } else {
+      await super.execTool(ctx, toolop, event, options)
+    }
 
     if (!(this.getToolUndoFlag(toolop) & UndoFlags.NO_UNDO)) {
       this._markChanged(ctx)
+    }
+  }
+
+  /** Runs a tool that `press` started, after an earlier press that has already lifted. */
+  private async _execPress(
+    ctx: ToolContext,
+    toolop: ToolOpAny,
+    press: PointerEvent,
+    event?: PointerEvent,
+    options?: AppToolStartOptions
+  ): Promise<void> {
+    const release = holdPointer(press)
+    heldPointers.set(toolop, release)
+
+    const earlier = this._pressed
+    const run = async () => {
+      if (earlier) {
+        await earlier
+      }
+      try {
+        await super.execTool(ctx, toolop, event, options)
+      } finally {
+        release()
+        heldPointers.delete(toolop)
+      }
+    }
+
+    const started = run()
+    const pressed = started
+      .then(
+        () => {
+          const handler = this.gestureOf(toolop)
+          return handler?.ended ? handler.done : undefined
+        },
+        () => {}
+      )
+      .then(() => {
+        if (this._pressed === pressed) {
+          this._pressed = undefined
+        }
+      })
+    this._pressed = pressed
+    await started
+  }
+
+  override onGestureStart(op: ToolOpAny, handler: AnyToolHandler): void {
+    super.onGestureStart(op, handler)
+
+    const release = heldPointers.get(op)
+    if (release) {
+      // replayed under the lock, so that no other tool runs before the drag has caught up
+      const {start} = handler
+      handler.start = async (ctx, how) => {
+        await start.call(handler, ctx, how)
+        replayPointer(handler, release())
+      }
     }
   }
 

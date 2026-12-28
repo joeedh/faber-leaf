@@ -993,8 +993,7 @@ export class SculptCorePaintMode extends PaintToolModeBase {
         //useMultiResDepth   : this.enableMaxEditDepth,
         //reprojectCustomData: this.reprojectCustomData,
       })
-      const handler = new SculptPaintHandler(e)
-      void ctx.toolstack.execTool(ctx, op, undefined, {handler}).finally(() => handler.stopWaiting())
+      void ctx.toolstack.execTool(ctx, op, undefined, {press: e})
 
       return true
     }
