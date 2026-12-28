@@ -233,10 +233,13 @@ export class LoopCutHandler extends View3DHandler<LiteMeshLoopCutOp> {
     this._previewSeed = seed
     this.resetDrawLines()
 
+    const matrix = object.outputs.matrix.getValue()
     const c = seed < 0 ? [] : mesh.loopCutPreviewCoords(seed)
     for (let i = 0; i + 5 < c.length; i += 6) {
       const a = new Vector3([c[i], c[i + 1], c[i + 2]])
       const b = new Vector3([c[i + 3], c[i + 4], c[i + 5]])
+      a.multVecMatrix(matrix)
+      b.multVecMatrix(matrix)
       this.addDrawLine(a, b, PREVIEW_COLOR)
     }
     window.redraw_viewport()
