@@ -133,12 +133,13 @@ interface FileContext {
   buf: ArrayBuffer | DataView
   datablocks: [string, DataBlock][]
   found_screen: boolean
-  found_toolstack?: boolean
   datalib: Library | undefined
   screen: Screen | undefined
   lastscreens?: DataBlock[]
   lastscreens_active?: DataBlock | undefined
   toolstack?: AppToolStack
+  /** The file has a tool stack that could not be read. */
+  toolstackUnreadable?: boolean
   getblock?: (dataref: DataRef<DataBlock> | DataBlock | number | undefined) => DataBlock | undefined
   getblock_addUser?: (
     dataref: DataRef<DataBlock> | DataBlock | number | undefined,
@@ -810,10 +811,9 @@ export class AppState {
     const dataView = new DataView(new Uint8Array(data).buffer)
 
     if (type === BlockTypes.TOOLSTACK) {
-      // eslint-disable-next-line no-console
-      console.warn('File had a toolstack')
-      filectx.found_toolstack = true
-      filectx.toolstack = istruct.readObject(dataView, AppToolStack)
+      if (args.reset_toolstack) {
+        this.loadFile_readToolStack(filectx, dataView)
+      }
     } else if (args.load_screen && type === BlockTypes.SCREEN) {
       // eslint-disable-next-line no-console
       console.warn('Old screen block detected')
@@ -874,6 +874,21 @@ export class AppState {
     }
 
     return undefined
+  }
+
+  /**
+   * Reads the file's tool stack. One that cannot be read is left out, so that the
+   * rest of the project still opens. That happens when the file's list of structs
+   * lacks one of the tools.
+   */
+  private loadFile_readToolStack(filectx: FileContext, data: DataView): void {
+    try {
+      filectx.toolstack = filectx.istruct.readObject(data, AppToolStack)
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('Could not read the tool stack of the file', error)
+      filectx.toolstackUnreadable = true
+    }
   }
 
   /** Whether one of the blocks from the reader's position on is a tool stack. Does not move the reader. */
@@ -1070,8 +1085,8 @@ export class AppState {
     if (args.reset_toolstack) {
       this.toolstack.reset(this.ctx)
 
-      if (filectx.found_toolstack) {
-        this.toolstack = filectx.toolstack!
+      if (filectx.toolstack) {
+        this.toolstack = filectx.toolstack
         this.toolstack.ctx = this.ctx
       } else {
         // RootLoadFileOp refuses canRun; it only ever runs through replay
@@ -1103,6 +1118,10 @@ export class AppState {
       this.screen.regenBorders()
       this.screen.on_resize(this.screen.size, [window.innerWidth, window.innerHeight])
       this.screen.update()
+
+      if (filectx.toolstackUnreadable) {
+        this.ctx.warning('The undo history in this file could not be read, so it was left out', 10000)
+      }
     }
 
     this._execEditorOnFileLoad()

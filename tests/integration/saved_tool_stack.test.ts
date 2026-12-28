@@ -8,6 +8,9 @@
  * 2. A tool that this build does not have, because its addon is off or the tool
  *    was removed, has to survive a re-save and refuse undo and redo. The test
  *    makes such a tool: it registers one, saves, and unregisters it.
+ * 3. A file whose list of structs leaves out one of its tools has a tool stack
+ *    that cannot be read. The rest of the project has to open, and the user has
+ *    to be told.
  *
  * Prerequisites (else self-skips, logged): a resolvable NW.js and the app bundle
  * (`pnpm build`). Backend-agnostic, so it runs once, in the wasm pass.
@@ -44,6 +47,15 @@ interface Result {
   restored?: ToolProbe[]
   undo?: {error: string | null; curBefore: number; curAfter: number}
   redo?: {error: string | null; curBefore: number; curAfter: number}
+  /** The file whose list of structs leaves out a tool. */
+  unreadable?: {
+    tools: ToolProbe[]
+    blocksSaved: string[]
+    blocks: string[]
+    /** The text on the screen after the file opened. */
+    text: string
+    undo: {error: string | null; curBefore: number; curAfter: number}
+  }
   /** Errors that reached the window, such as one thrown by a panel's update. */
   uncaught?: string[]
 }
@@ -134,7 +146,35 @@ function evalExpr(dir: string): string {
     api.register(SavedStackTestOp)
     const restored = await load(resaved)
 
-    globalThis.__evalTestResult = {ok: true, example, known, missing, missingResaved, restored, undo, redo, uncaught}
+    class UnlistedTestOp extends SavedStackTestOp {
+      static tooldef() {
+        return {uiname: 'Test', toolpath: 'test.unlisted', inputs: {count: new IntProperty(1)}, outputs: {}}
+      }
+    }
+    api.register(UnlistedTestOp)
+    await _appstate.toolstack.execTool(_appstate.ctx, new UnlistedTestOp())
+
+    // createFile writes the list of structs after the first call, and the tools after the second
+    const {_save} = _appstate.toolstack
+    let calls = 0
+    _appstate.toolstack._save = function () {
+      return calls++ === 0 ? this : _save.call(this)
+    }
+    const blockNames = () => [..._appstate.datalib.libs].flatMap((lib) => [...lib].map((block) => block.name))
+    const blocksSaved = blockNames()
+    const unlisted = save('unlisted.wproj')
+
+    const textOf = (node) =>
+      [...(node.shadowRoot?.childNodes ?? []), ...node.childNodes]
+        .map((child) => (child.nodeType === Node.TEXT_NODE ? child.data : textOf(child)))
+        .join(' ')
+    const tools = await load(unlisted)
+    const unreadable = {tools, blocksSaved, blocks: blockNames(), text: textOf(_appstate.screen)}
+    await _appstate.toolstack.execTool(_appstate.ctx, new SavedStackTestOp())
+    unreadable.undo = await attempt(() => _appstate.toolstack.undo())
+
+    const undos = {undo, redo, unreadable}
+    globalThis.__evalTestResult = {ok: true, example, known, missing, missingResaved, restored, ...undos, uncaught}
   } catch (e) {
     globalThis.__evalTestResult = {ok: false, error: String(e && e.stack || e), uncaught}
   }
@@ -203,5 +243,14 @@ describeRun('opening a project saved with its tool stack', () => {
       expect(step.error).toBe('ToolRefusedError: This version of the app does not have the tool SavedStackTestOp')
       expect(step.curAfter).toBe(step.curBefore)
     }
+  })
+
+  test('a file whose tool stack cannot be read opens without it, and says so', () => {
+    const {tools, blocksSaved, blocks, text, undo} = result.unreadable!
+    expect(tools.map((tool) => tool.cls)).toEqual(['RootLoadFileOp'])
+    expect(blocksSaved.length).toBeGreaterThan(0)
+    expect(blocks).toEqual(blocksSaved)
+    expect(text).toContain('The undo history in this file could not be read, so it was left out')
+    expect(undo).toEqual({error: null, curBefore: 1, curAfter: 0})
   })
 })
