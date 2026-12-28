@@ -61,6 +61,7 @@ import {AttrFlags, AttrType, DOMAIN_COUNT, Domain} from './attrs.js'
 import {LeafMeshDrawable} from './draw.js'
 import {ELEM_NONE} from './elem_array.js'
 import * as pick from './pick.js'
+import {PICK_RADIUS} from './pick_geom.js'
 import {deserializeLeafMesh, serializeLeafMesh} from './serialize.js'
 /**
  * Selection lives in an ordinary attribute layer, one per domain, created the
@@ -591,7 +592,7 @@ leafmesh.LeafMeshData {
     object: SceneObject,
     selectMask: number,
     mpos: Vector2,
-    limit = 25
+    limit = PICK_RADIUS
   ): FindNearestRet[] | undefined {
     return pick.findNearest(this, view3d, object, selectMask, mpos, limit)
   }

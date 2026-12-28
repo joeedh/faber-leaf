@@ -12,7 +12,7 @@ import type {FindNearestRet as FindNearestRetType, ScreenPickResult, SceneObject
 import {FindNearestRet, Matrix4, SelMask, Vector2, Vector3, Vector4} from '@framework/api'
 
 import type {LeafMeshPickElem, PickCandidate, PickDomainName, Projector} from './pick_geom.js'
-import {nearestByDomain, pickScreenCircle, pickScreenRect, rayCastMesh} from './pick_geom.js'
+import {nearestByDomain, PICK_RADIUS, pickScreenCircle, pickScreenRect, rayCastMesh} from './pick_geom.js'
 import type {LeafMesh} from './topo.js'
 import type {TriangulationCache} from './triangulate.js'
 
@@ -183,7 +183,7 @@ export function findNearest(
   object: SceneObject,
   selectMask: number,
   mpos: Vector2,
-  limit = 25
+  limit = PICK_RADIUS
 ): FindNearestRetType[] | undefined {
   if (!addressesUs(target, selectMask)) {
     return undefined

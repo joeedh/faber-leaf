@@ -107,7 +107,12 @@ from `scripts/` and is unit-tested directly:
   by distance from its centre.
 - **`findNearest`** reduces that same circle query to the nearest hit per
   requested domain — so click-select and brush-select agree by construction —
-  plus an object-level hit when `selectMask & SelMask.OBJECT`.
+  plus an object-level hit when `selectMask & SelMask.OBJECT`. Clicks and the
+  hover highlight use its default radius, `PICK_RADIUS` (25 pixels).
+
+An element's representative point is the vertex itself, an edge's midpoint or the
+mean of a face's vertices (`elementPoint`). All the screen queries measure to that
+point, so a click on a large face away from its centre misses the face.
 
 All four early-out unless `selectMask` addresses this object, and the domains
 queried are derived from the mask, so object-mode picking returns only the

@@ -331,7 +331,7 @@ leafmesh.LeafMeshToolMode {
   ): void {
     const domain = selMaskToDomains(this.leafMeshSelMode)[0]
     const mask = domain === Domain.FACE ? SelMask.FACE : domain === Domain.EDGE ? SelMask.EDGE : SelMask.VERTEX
-    const hits = data.findNearest(ctx, view3d, object, mask, new Vector2([x, y]), 1)
+    const hits = data.findNearest(ctx, view3d, object, mask, new Vector2([x, y]))
     const elem = hits?.[0]?.data as {type: string; index: number} | undefined
 
     LeafMeshToolMode.clearHighlight(data)

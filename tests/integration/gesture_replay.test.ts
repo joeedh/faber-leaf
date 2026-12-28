@@ -31,6 +31,8 @@ interface EvalResult {
   culls: Record<string, boolean>
   /** The ends of the lines that a tool drew, in the space of the object. */
   lines: Record<string, number[][]>
+  /** The LeafMesh vertices that the pointer highlighted. */
+  hovers: string[]
   /** Whether saving the mesh renumbers its vertices, its edges and its faces. */
   renumbered: boolean[]
 }
@@ -42,6 +44,7 @@ const emptyResult = (): EvalResult => ({
   moved     : {},
   culls     : {},
   lines     : {},
+  hovers    : [],
   renumbered: [],
 })
 
@@ -443,7 +446,22 @@ const LEAF_SELECT = `
       'click on nothing': () => toolmodeClick(0.01, 0.01),
     }, look)
     look('undone')
-    save('leaf.wproj')`.replaceAll('SIZE', String(SIZE))
+    save('leaf.wproj')
+
+    const beside = (pixels, press) => (x, y) => press(x + pixels / ctx().view3d.size[0], y)
+    const hover = (x, y) => {
+      const {size} = ctx().view3d
+      ctx().toolmode.on_mousemove(new PointerEvent('pointermove'), x * size[0], y * size[1])
+      const vert = data.getHighlightElement(0)
+      r.hovers.push(vert === undefined ? 'nothing' : place(data.mesh.v.co.slice(vert * 3, vert * 3 + 3)))
+    }
+    mode(1)
+    for (const pixels of [15, 40]) {
+      clickCorner([1, 1, 1], beside(pixels, hover))
+      clickCorner([1, 1, 1], beside(pixels, toolmodeClick))
+      await sleep(100)
+      look(pixels + ' pixels beside a vertex')
+    }`.replaceAll('SIZE', String(SIZE))
 
 const REDO_LEAF_SELECT = `
     _addons.enable('leafmesh')
@@ -633,9 +651,10 @@ const LEAF_GESTURES = [
 
 describeRun('gestures on a LeafMesh whose elements are renumbered when it is saved', () => {
   let selections: EvalResult['selections']
+  let hovers: string[]
 
   beforeAll(() => {
-    selections = runSessions([LEAF_SELECT, REDO_LEAF_SELECT], 0).selections
+    ;({selections, hovers} = runSessions([LEAF_SELECT, REDO_LEAF_SELECT], 0))
   }, 250000)
 
   test.each(LEAF_GESTURES)('%s: does something, and redoes in the reopened project, seen from elsewhere', (name) => {
@@ -646,6 +665,15 @@ describeRun('gestures on a LeafMesh whose elements are renumbered when it is sav
 
   test('undo takes them all back', () => {
     expect(selections['leaf undone']).toEqual(selections['leaf start'])
+  })
+
+  test('the pointer can miss a vertex by some pixels', () => {
+    const corner = Array(3)
+      .fill(SIZE / 2)
+      .join(' ')
+    expect(hovers).toEqual([corner, 'nothing'])
+    expect(selections['leaf 15 pixels beside a vertex']).toEqual([[corner], [], []])
+    expect(selections['leaf 40 pixels beside a vertex']).toEqual([[], [], []])
   })
 })
 

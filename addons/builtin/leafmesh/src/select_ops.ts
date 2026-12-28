@@ -33,7 +33,7 @@ import {ELEM_NONE} from './elem_array.js'
 import {LeafMeshData} from './leafmesh.js'
 import {pixelProjector, pixelsFromLocal, wantedDomains} from './pick.js'
 import type {LeafMeshPickElem} from './pick_geom.js'
-import {nearestByDomain, pickScreenCircle, pickScreenRect} from './pick_geom.js'
+import {nearestByDomain, PICK_RADIUS, pickScreenCircle, pickScreenRect} from './pick_geom.js'
 import type {SelectAction, SelectDomain, SelectionSnapshot, SimilarCriterion} from './select_geom.js'
 import {
   applySelection,
@@ -486,9 +486,6 @@ class SelectNearestHandler extends SelectHandler<SelectNearestLeafMeshOp> {
   }
 }
 
-/** How many pixels a click can miss an element by. */
-const CLICK_RADIUS = 1
-
 /**
  * Click select: plain click replaces, shift toggles, and the picked element
  * becomes active. A caller that already has the position calls `pickAt` and runs
@@ -528,7 +525,7 @@ export class SelectNearestLeafMeshOp extends LeafMeshPickOpBase<{
       return
     }
 
-    const hits = pickScreenCircle(data.mesh, pixelProjector(view), wantedDomains(domains), x, y, CLICK_RADIUS)
+    const hits = pickScreenCircle(data.mesh, pixelProjector(view), wantedDomains(domains), x, y, PICK_RADIUS)
     const [elem] = nearestByDomain(hits).values()
 
     if (elem === undefined) {

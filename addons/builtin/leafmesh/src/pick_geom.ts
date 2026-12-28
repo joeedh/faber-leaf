@@ -67,6 +67,9 @@ export interface RayHit {
 /** Rays this close to parallel with a triangle's plane count as misses. */
 const RAY_EPS = 1e-9
 
+/** How many pixels the pointer can miss an element by, when it picks one. */
+export const PICK_RADIUS = 25
+
 /**
  * Screen-distance slack, in pixels, inside which a nearer candidate wins over a
  * marginally closer-to-the-cursor one. Without it a cube's back-face vertex
