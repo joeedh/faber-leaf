@@ -346,7 +346,10 @@ mirrorIdx, nonAccum)`; if GPU init fails before any dispatch it aborts and the
 whole stroke falls back to CPU. The CPU `wasmExec.applyDab` is skipped unless
 `!gpu || gpu.shadow`. **Shadow-verify mode** keeps the CPU authoritative and runs
 the GPU in parallel to diff per dab. Finalization is async (`mapAsync` readback):
-`finishStroke` awaits `gpuCompletion` and chains undo/redo onto it.
+`exec` and `finish` return `gpuCompletion`, so the toolstack keeps its lock, and any
+later tool, undo or redo waits, until the stroke's result is in the mesh and its undo
+step is closed. A press that waits this way keeps its pointer events
+(`StrokeHandler.stopWaiting`) and replays them when the stroke starts.
 
 ### Dyntopo "due" per dab
 (`sculptcore_ops.ts:550`) Dyntopo runs at its own `dynTopoSpacing` along the

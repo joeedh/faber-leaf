@@ -36,6 +36,7 @@ import './litemesh_brushtest_support'
 // Side-effect: registers globalThis.__uvsourceLiteMesh for the IUVSource suite.
 import './litemesh_uvsource_support'
 import './litemesh_gpubrush_test_support'
+import './litemesh_gpustroke_tool_test_support'
 // Side-effect: registers globalThis.__layerTest for the sculpt-layer test.
 import './litemesh_layertest_support'
 // Side-effect: registers globalThis.__vdmTest for the VDM splat/parity test.

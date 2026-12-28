@@ -116,7 +116,8 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
    * displaced value and leave a stale ring. Never let it go down. */
   maxFilterRadius = 0
   /** Resolves when the GPU stroke's async finalization (final readback +
-   * endStep) lands; undo/redo arriving mid-await chain onto it. */
+   * endStep) lands. `exec` and `finish` return it, so the toolstack runs
+   * nothing on the mesh before then. */
   gpuCompletion?: Promise<void>
 
   static meshLog: MeshLog | undefined
@@ -232,54 +233,34 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     }
   }
 
-  /** GPU strokes finalize asynchronously (mapAsync readback); an undo/redo
-   * arriving mid-await must wait for the step to close (plan §11). */
-  private afterGpuCompletion(fn: () => void): void {
-    if (this.gpuCompletion) {
-      const log = SculptPaintOp.meshLog
-      void this.gpuCompletion.then(() => {
-        // the log is replaced when another project is opened
-        if (SculptPaintOp.meshLog === log) {
-          fn()
-        }
-      })
-    } else {
-      fn()
-    }
-  }
-
   undo(ctx: ToolContext) {
     if (this.logStepId < 0) {
       // a stroke cancelled before its first dab opened no step
       return
     }
-    this.afterGpuCompletion(() => {
-      if (SculptPaintOp.meshLog) {
-        const mesh = ctx.object!.data! as LiteMesh
-        SculptPaintOp.meshLog.undo(mesh.mesh, mesh.spatial)
-        // Re-sync the grids store to the restored level positions (no-op
-        // without a multires stack).
-        mesh.multiresWriteback()
-        mesh.regenBounds()
-        // The stroke path consumes the spatial flush the draw path keys revision
-        // bumps on; bump explicitly so wireframe/points overlays rebuild.
-        mesh.meshRevision++
-        window.redraw_viewport(true)
-      }
-    })
+    if (SculptPaintOp.meshLog) {
+      const mesh = ctx.object!.data! as LiteMesh
+      SculptPaintOp.meshLog.undo(mesh.mesh, mesh.spatial)
+      // Re-sync the grids store to the restored level positions (no-op
+      // without a multires stack).
+      mesh.multiresWriteback()
+      mesh.regenBounds()
+      // The stroke path consumes the spatial flush the draw path keys revision
+      // bumps on; bump explicitly so wireframe/points overlays rebuild.
+      mesh.meshRevision++
+      window.redraw_viewport(true)
+    }
   }
 
   redo(ctx: ToolContext) {
-    this.afterGpuCompletion(() => {
-      if (SculptPaintOp.meshLog) {
-        const mesh = ctx.object!.data! as LiteMesh
-        SculptPaintOp.meshLog.redo(mesh.mesh, mesh.spatial)
-        mesh.multiresWriteback()
-        mesh.regenBounds()
-        mesh.meshRevision++
-        window.redraw_viewport(true)
-      }
-    })
+    if (SculptPaintOp.meshLog) {
+      const mesh = ctx.object!.data! as LiteMesh
+      SculptPaintOp.meshLog.redo(mesh.mesh, mesh.spatial)
+      mesh.multiresWriteback()
+      mesh.regenBounds()
+      mesh.meshRevision++
+      window.redraw_viewport(true)
+    }
   }
 
   /** Undo data lives in the shared C++ MeshLog; report this op's step size so
@@ -850,11 +831,12 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     super.reexec(ctx)
   }
 
-  finish(ctx: ToolContext, _cancelled: boolean): void {
-    this.finishStroke(ctx)
+  finish(ctx: ToolContext, _cancelled: boolean): void | Promise<void> {
+    return this.finishStroke(ctx)
   }
 
-  finishStroke(ctx: ToolContext): void {
+  /** Closes the stroke's undo step. A GPU stroke returns its `gpuCompletion`. */
+  private finishStroke(ctx: ToolContext): void | Promise<void> {
     const gpu = this.gpu
     if (gpu) {
       this.gpu = undefined
@@ -864,8 +846,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
         this.gpuCompletion = gpu.finish(() => {})
       } else {
         // Final readback -> GpuBrush_endStroke -> the same tail as the CPU
-        // path, all on the stroke's serialized chain. Undo/redo arriving
-        // before it lands wait on gpuCompletion (plan §11).
+        // path, all on the stroke's serialized chain.
         const log = SculptPaintOp.meshLog
         this.gpuCompletion = gpu.finish((cancelled) => {
           if (cancelled) {
@@ -874,10 +855,11 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
             this.finishStrokeTail(ctx)
           }
         })
-        return
+        return this.gpuCompletion
       }
     }
     this.finishStrokeTail(ctx)
+    return gpu && this.gpuCompletion
   }
 
   /** The mesh of the stroke is gone. `log` is the undo log that the stroke wrote to. */
@@ -941,15 +923,15 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     window.redraw_viewport(true)
   }
 
-  exec(ctx: ToolContext): void {
+  exec(ctx: ToolContext): void | Promise<void> {
     this.openStep(ctx)
     for (const ps of this.inputs.samples.getValue()) {
       this.applyDab(ctx, ps)
     }
-    this.finishStroke(ctx)
+    const finished = this.finishStroke(ctx)
 
     window.redraw_viewport(true)
-    //console.error('TODO: support re-execution of sculptcore paint ops')
+    return finished
   }
 }
 

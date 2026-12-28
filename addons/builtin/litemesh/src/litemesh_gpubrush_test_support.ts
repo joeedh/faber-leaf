@@ -351,11 +351,37 @@ export interface GpuBrushOpenFileResult {
   nextUndoDiff: number
 }
 
-/** Opens a file while a GPU stroke waits for its last readback, then strokes in that file. */
-async function gpuBrushOpenFileTest(): Promise<GpuBrushOpenFileResult> {
-  const app = getAppState()
-  const activeMesh = () => app.ctx.object!.data as LiteMesh
-  const coords = () => new Float32Array(activeMesh().dumpVertCo().co.flat())
+/** The GPU stroke tests' scene, with the calls that close a stroke's session recorded. */
+export interface GpuStrokeHarness {
+  coords(): Float32Array
+  /** Starts a kelvinlet stroke, which settles when the toolstack has run it. */
+  stroke(): ReturnType<typeof runTestStroke>
+  /** Waits until the newest stroke has run its dabs and waits for its last readback. */
+  untilFinishing(): Promise<SculptPaintOp>
+  /** Takes the calls recorded since the last time. */
+  takeClosed(): string[]
+  dispatches(): number
+  restore(): void
+}
+
+function runTestStroke() {
+  const tester = window._sculptcoreStrokeTester
+  tester.frameMeshInCamera()
+  return tester.runStroke({
+    points: [
+      [0.5, 0.5],
+      [0.56, 0.47],
+      [0.62, 0.44],
+    ],
+    radius    : 60,
+    sculptTool: SculptTools.KELVINLET,
+  })
+}
+
+/** Turns GPU strokes on for the active mesh. The caller calls `restore` at the end. */
+export async function gpuStrokeHarness(): Promise<GpuStrokeHarness> {
+  const {ctx, toolstack} = getAppState()
+  const activeMesh = () => ctx.object!.data as LiteMesh
   const deadline = performance.now() + 15000
   while (!getActiveWebGpuContext()?.device) {
     if (performance.now() > deadline) {
@@ -364,7 +390,6 @@ async function gpuBrushOpenFileTest(): Promise<GpuBrushOpenFileResult> {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
   }
 
-  const tester = window._sculptcoreStrokeTester
   const debug = ensureGpuBrushDebug()
   const wasm = activeMesh().wasm
   const {GpuBrush_endStroke, GpuBrush_free} = wasm
@@ -379,44 +404,63 @@ async function gpuBrushOpenFileTest(): Promise<GpuBrushOpenFileResult> {
     closed.push('free')
     GpuBrush_free.apply(wasm, args)
   }
+  FeatureFlags.set('sculptcore.gpu_brush', true)
+  debug.allowNonModal = true
+  ctx.scene.switchToolMode('sculptcore')
 
-  const stroke = () => {
-    tester.frameMeshInCamera()
-    return tester.runStroke({
-      points: [
-        [0.5, 0.5],
-        [0.56, 0.47],
-        [0.62, 0.44],
-      ],
-      radius    : 60,
-      sculptTool: SculptTools.KELVINLET,
-    })
+  return {
+    coords: () => new Float32Array(activeMesh().dumpVertCo().co.flat()),
+    stroke: runTestStroke,
+    async untilFinishing() {
+      // only microtasks run here, so no readback can land
+      for (let i = 0; i < 1000; i++) {
+        const op = toolstack.headOp
+        if (op instanceof SculptPaintOp && op.gpuCompletion) {
+          return op
+        }
+        await Promise.resolve()
+      }
+      throw new Error('the stroke did not run on the GPU')
+    },
+    takeClosed: () => closed.splice(0),
+    dispatches: () => debug.lastStats?.dispatches ?? 0,
+    restore() {
+      Object.assign(wasm, {GpuBrush_endStroke, GpuBrush_free})
+      FeatureFlags.set('sculptcore.gpu_brush', flagWas)
+      debug.allowNonModal = false
+    },
   }
+}
+
+/** Opens a file while a GPU stroke waits for its last readback, then strokes in that file. */
+async function gpuBrushOpenFileTest(): Promise<GpuBrushOpenFileResult> {
+  const app = getAppState()
+  const harness = await gpuStrokeHarness()
+  const {coords} = harness
 
   try {
-    FeatureFlags.set('sculptcore.gpu_brush', true)
-    debug.allowNonModal = true
-    app.ctx.scene.switchToolMode('sculptcore')
     const file = app.createFile({save_toolstack: false, save_screen: true, compress: false})
     await window.redraw_viewport_p(true)
 
-    const {tool} = await stroke()
-    const dispatches = debug.lastStats?.dispatches ?? 0
-    const closedBefore = closed.splice(0)
+    const running = harness.stroke()
+    const tool = await harness.untilFinishing()
+    const dispatches = harness.dispatches()
+    const closedBefore = harness.takeClosed()
     app.loadFile(file.slice(0))
     const opened = coords()
     const stepsBefore = SculptPaintOp.meshLog!.entryCount()
     await tool.gpuCompletion
-    const closedAfter = closed.splice(0)
+    const closedAfter = harness.takeClosed()
     const stepsAfter = SculptPaintOp.meshLog!.entryCount()
     const openedMoved = maxAbsDiff(opened, coords())
+    await running
 
     await window.redraw_viewport_p(true)
     app.ctx.scene.switchToolMode('sculptcore')
-    const next = await stroke()
+    const next = await harness.stroke()
     await next.tool.gpuCompletion
     const nextMoved = maxAbsDiff(opened, coords())
-    await tester.undo()
+    await window._sculptcoreStrokeTester.undo()
     const nextUndoDiff = maxAbsDiff(opened, coords())
     return {
       dispatches,
@@ -429,12 +473,10 @@ async function gpuBrushOpenFileTest(): Promise<GpuBrushOpenFileResult> {
       nextUndoDiff,
     }
   } finally {
-    Object.assign(wasm, {GpuBrush_endStroke, GpuBrush_free})
-    FeatureFlags.set('sculptcore.gpu_brush', flagWas)
-    debug.allowNonModal = false
+    harness.restore()
   }
 }
 
 ;(globalThis as {__gpuBrushOpenFileTest?: typeof gpuBrushOpenFileTest}).__gpuBrushOpenFileTest = gpuBrushOpenFileTest
 
-export {gpuBrushTest}
+export {gpuBrushTest, maxAbsDiff}

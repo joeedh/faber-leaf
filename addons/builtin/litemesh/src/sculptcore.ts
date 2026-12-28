@@ -984,7 +984,8 @@ export class SculptCorePaintMode extends PaintToolModeBase {
         brush.smoothProj = POLYGROUP_SMOOTH_PROJECTION
       }
 
-      this.ctx.api.execTool(this.ctx, 'sculptcore.paint()', {
+      const {ctx} = this
+      const op = ctx.api.createTool(ctx, 'sculptcore.paint()', {
         brush       : brush,
         //drawFaceSet        : drawFaceSet,
         symmetryAxes: this.symmetryAxes,
@@ -992,6 +993,8 @@ export class SculptCorePaintMode extends PaintToolModeBase {
         //useMultiResDepth   : this.enableMaxEditDepth,
         //reprojectCustomData: this.reprojectCustomData,
       })
+      const handler = new SculptPaintHandler(e)
+      void ctx.toolstack.execTool(ctx, op, undefined, {handler}).finally(() => handler.stopWaiting())
 
       return true
     }
