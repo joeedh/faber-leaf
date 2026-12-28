@@ -26,6 +26,7 @@ import {
   ListProperty,
   Mat4Property,
   PropertySlots,
+  ToolDef,
   ToolMacro,
   ToolOp,
   Vec3Property,
@@ -41,7 +42,7 @@ import {SculptPaintOp} from './sculptcore_ops'
 import {TranslateOp} from '../../../../scripts/editors/view3d/transform/transform_ops'
 import {LiteMesh, IMeshLogSelect, type PickCone} from './litemesh'
 import {
-  AssignMaterialPolyGroupHandler,
+  ClickHandler,
   LoopCutHandler,
   SelectBoxHandler,
   SelectCircleHandler,
@@ -51,6 +52,15 @@ import {
 } from './litemesh_modeling_handlers'
 import {LiteMeshOp} from './litemesh_ops'
 import {localRay} from './pick_ray'
+import {
+  elementPickInputs,
+  findVert,
+  pickedElement,
+  pickElement,
+  VERT_REF_SIZE,
+  vertRef,
+  type ElementPickSlots,
+} from './element_pick'
 import {Icons} from '../../../../scripts/editors/icon_enum.js'
 import {FeatureFlags} from '@framework/api'
 
@@ -63,6 +73,9 @@ export function selMaskToDomains(mask: number): number[] {
   if (mask & SelMask.FACE) ds.push(2)
   return ds.length ? ds : [0]
 }
+
+const domainMask = (domains: number[]) => domains.reduce((bits, domain) => bits | (1 << domain), 0)
+const maskDomains = (mask: number) => [0, 1, 2].filter((domain) => mask & (1 << domain))
 
 /** The box-modeling fields the toolmode exposes that the ops read. */
 interface IBoxModelToolMode {
@@ -195,10 +208,8 @@ export class SelectAllLiteMeshOp extends LiteMeshSelectOpBase<{mode: EnumPropert
  */
 export class SelectBoxLiteMeshOp extends LiteMeshSelectOpBase<{
   mode: EnumProperty
-  x1: FloatProperty
-  y1: FloatProperty
-  x2: FloatProperty
-  y2: FloatProperty
+  frustum: FloatArrayProperty
+  domains: IntProperty
 }> {
   static tooldef() {
     return {
@@ -207,32 +218,46 @@ export class SelectBoxLiteMeshOp extends LiteMeshSelectOpBase<{
       icon    : Icons.SELECT_BOX,
       modal   : SelectBoxHandler,
       inputs: {
-        mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
-        // The rectangle's corners, in local mouse coords.
-        x1  : new FloatProperty(0).private(),
-        y1  : new FloatProperty(0).private(),
-        x2  : new FloatProperty(0).private(),
-        y2  : new FloatProperty(0).private(),
+        mode   : new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
+        // What the rectangle covers, as the eight corners of a frustum in the object's space.
+        frustum: new FloatArrayProperty().private(),
+        // A mask of `1 << domain`.
+        domains: new IntProperty(0).private(),
       },
     }
   }
 
-  exec(ctx: ToolContext) {
+  /** Takes the rectangle between two points in local mouse coords. */
+  setRect(ctx: ToolContext, a: Vector2, b: Vector2): void {
     const mesh = this._getMesh(ctx)
     const {view3d, object} = ctx as unknown as PickCtx
     if (!mesh || !view3d || !object) {
       return
     }
 
-    const {mode, x1, y1, x2, y2} = this.getInputs()
-    const min = new Vector2([Math.min(x1, x2), Math.min(y1, y2)])
-    const max = new Vector2([Math.max(x1, x2), Math.max(y1, y2)])
-    const state = mode === SelToolModes.SUB ? 0 : 1
+    const min = new Vector2([Math.min(a[0], b[0]), Math.min(a[1], b[1])])
+    const max = new Vector2([Math.max(a[0], b[0]), Math.max(a[1], b[1])])
+    const corners = mesh.rectCorners(view3d, object, min, max)
+    this.inputs.frustum.setValue(corners.flatMap(([x, y, z]) => [x, y, z]))
+    this.inputs.domains.setValue(domainMask(this._domains(ctx)))
+  }
+
+  exec(ctx: ToolContext) {
+    const mesh = this._getMesh(ctx)
+    const {mode, frustum, domains} = this.getInputs()
+    if (!mesh || frustum.length === 0) {
+      return
+    }
+
+    const corners: Vector3[] = []
+    for (let i = 0; i < frustum.length; i += 3) {
+      corners.push(new Vector3(frustum.slice(i, i + 3)))
+    }
 
     const log = this._log()
     log.selectionBeginStep()
-    for (const d of this._domains(ctx)) {
-      mesh.selectRect(view3d, object, min, max, d, state, log)
+    for (const domain of maskDomains(domains)) {
+      mesh.selectFrustum(corners, domain, mode === SelToolModes.SUB ? 0 : 1, log)
     }
     log.selectionEndStep()
     this._logStepId = log.lastStepId()
@@ -324,7 +349,7 @@ export class SelectCircleLiteMeshOp extends LiteMeshSelectStrokeOpBase<{
 
   /** Adds a selection of what `cone` touches, which is the pick cone of a one pixel radius. */
   addStamp({origin, ray, radius1, radius2}: PickCone, domains: number[], state: number): void {
-    const mask = domains.reduce((bits, domain) => bits | (1 << domain), 0)
+    const mask = domainMask(domains)
     const {stamps} = this.inputs
     for (const n of [origin[0], origin[1], origin[2], ray[0], ray[1], ray[2], radius1, radius2, mask, state]) {
       stamps.push(n)
@@ -346,10 +371,22 @@ export class SelectCircleLiteMeshOp extends LiteMeshSelectStrokeOpBase<{
       radius2: radius2 * radius,
     }
 
-    for (const domain of [0, 1, 2]) {
-      if (mask & (1 << domain)) {
-        mesh.selectCone(cone, domain, state, log)
-      }
+    for (const domain of maskDomains(mask)) {
+      mesh.selectCone(cone, domain, state, log)
+    }
+  }
+}
+
+/** The base of the selections that start from one picked element. */
+abstract class LiteMeshPickOpBase<Inputs extends PropertySlots> extends LiteMeshSelectOpBase<
+  Inputs & ElementPickSlots
+> {
+  /** Keeps the element of `domain` at a point in local mouse coords, for `exec` to use. */
+  protected _pick(ctx: ToolContext, domain: number, x: number, y: number): void {
+    const mesh = this._getMesh(ctx)
+    const {view3d, object} = ctx as unknown as PickCtx
+    if (mesh && view3d && object) {
+      pickElement(mesh, view3d, object, domain, x, y, this.inputs)
     }
   }
 }
@@ -361,16 +398,13 @@ export class SelectCircleLiteMeshOp extends LiteMeshSelectStrokeOpBase<{
  * active element of its domain. The picking domain is the first one enabled in
  * the selection mode (vertex, else edge, else face); edge mode picks the hit
  * face's nearest edge. From the toolbar it waits for a click; the toolmode's
- * left-click binding instead passes the click position via x/y and runs it
- * without the gesture.
+ * left-click binding instead calls `pickAt` and runs it without the gesture.
  */
-export class SelectNearestLiteMeshOp extends LiteMeshSelectOpBase<{
+export class SelectNearestLiteMeshOp extends LiteMeshPickOpBase<{
   toggle: BoolProperty
-  x: FloatProperty
-  y: FloatProperty
-  useXY: BoolProperty
+  domain: IntProperty
 }> {
-  static tooldef() {
+  static tooldef(): ToolDef {
     return {
       toolpath: 'litemesh.select_nearest',
       uiname  : 'Select',
@@ -379,39 +413,29 @@ export class SelectNearestLiteMeshOp extends LiteMeshSelectOpBase<{
       inputs: {
         // Shift-click: toggle the picked element instead of replace-selecting.
         toggle: new BoolProperty(false).private(),
-        // Local-mouse click position.
-        x     : new FloatProperty(0).private(),
-        y     : new FloatProperty(0).private(),
-        useXY : new BoolProperty(false).private(),
+        domain: new IntProperty(0).private(),
+        ...elementPickInputs(),
       },
     }
   }
 
-  /** Pick + select at local mouse (lx,ly); one undo step. Returns hit index. */
-  _pickAndSelect(ctx: ToolContext, lx: number, ly: number): number {
-    const view3d = (ctx as unknown as PickCtx).view3d
-    const object = (ctx as unknown as PickCtx).object
-    const mesh = this._getMesh(ctx)
-    if (!view3d || !object || !mesh) {
-      return -1
-    }
-    const obmatrix = object.outputs.matrix.getValue()
-    const {origin, dir} = localRay(view3d, obmatrix, lx, ly)
+  /** Picks the element to select, at a point in local mouse coords. */
+  pickAt(ctx: ToolContext, x: number, y: number): void {
+    const [domain] = this._domains(ctx)
+    this.inputs.domain.setValue(domain)
+    this._pick(ctx, domain, x, y)
+  }
 
-    const domain = this._domains(ctx)[0]
-    let idx: number
-    if (domain === 2) {
-      idx = mesh.pickFace(origin, dir)
-    } else if (domain === 1) {
-      // Screen-space edge pick (3D nearest mis-picks on foreshortened faces).
-      idx = mesh.pickEdge(view3d as unknown as View3D, object, lx, ly)
-    } else {
-      // Screen-space vert pick (the barycentric pickVert mis-picks on coarse
-      // meshes — a dimen=2 cube face is one huge quad).
-      idx = mesh.pickVertScreen(view3d as unknown as View3D, object, lx, ly)
+  exec(ctx: ToolContext) {
+    const mesh = this._getMesh(ctx)
+    if (!mesh) {
+      return
     }
+
+    const domain = this.inputs.domain.getValue()
+    const idx = pickedElement(mesh, domain, this.inputs)
     if (idx < 0) {
-      return -1
+      return
     }
 
     const log = this._log()
@@ -434,13 +458,6 @@ export class SelectNearestLiteMeshOp extends LiteMeshSelectOpBase<{
     log.selectionEndStep()
     this._logStepId = log.lastStepId()
     this._refreshOverlay(mesh, log)
-    return idx
-  }
-
-  exec(ctx: ToolContext) {
-    if (this.inputs.useXY.getValue()) {
-      this._pickAndSelect(ctx, this.inputs.x.getValue(), this.inputs.y.getValue())
-    }
   }
 }
 
@@ -518,40 +535,40 @@ export class LiteMeshAssignMaterialOp extends LiteMeshAssignMaterialOpBase {
  * the sculpt-mode counterpart of assign-to-selection. The click picks the group; group 0 (unpainted) assigns nothing.
  */
 export class LiteMeshAssignMaterialPolyGroupOp extends LiteMeshAssignMaterialOpBase<{
-  x: FloatProperty
-  y: FloatProperty
+  group: IntProperty
 }> {
   static tooldef() {
     return {
       toolpath: 'litemesh.assign_material_polygroup',
       uiname  : 'Assign by Poly Group',
       icon    : Icons.SCULPT_POLYGROUP,
-      modal   : AssignMaterialPolyGroupHandler,
+      modal   : ClickHandler,
       inputs: {
-        slot: new IntProperty(0),
-        x   : new FloatProperty(0).private(),
-        y   : new FloatProperty(0).private(),
+        slot : new IntProperty(0),
+        group: new IntProperty(0).private(),
       },
     }
   }
 
-  exec(ctx: ToolContext) {
-    const view3d = (ctx as unknown as PickCtx).view3d
-    const object = (ctx as unknown as PickCtx).object
+  /** Picks the group, at a point in local mouse coords. */
+  pickAt(ctx: ToolContext, x: number, y: number): void {
     const mesh = this._getMesh(ctx)
-    if (!view3d || !object || !mesh) {
+    const {view3d, object} = ctx as unknown as PickCtx
+    if (!mesh || !view3d || !object) {
       return
     }
 
-    const obmatrix = object.outputs.matrix.getValue()
-    const {origin, dir} = localRay(view3d, obmatrix, this.inputs.x.getValue(), this.inputs.y.getValue())
+    const {origin, dir} = localRay(view3d, object.outputs.matrix.getValue(), x, y)
     const face = mesh.pickFace(origin, dir)
-    if (face < 0) {
-      return
+    if (face >= 0) {
+      this.inputs.group.setValue(mesh.faceGroup(face))
     }
+  }
 
-    const group = mesh.faceGroup(face)
-    if (group === 0) {
+  exec(ctx: ToolContext) {
+    const mesh = this._getMesh(ctx)
+    const group = this.inputs.group.getValue()
+    if (!mesh || group === 0) {
       return
     }
 
@@ -571,39 +588,26 @@ export class LiteMeshAssignMaterialPolyGroupOp extends LiteMeshAssignMaterialOpB
  * nothing rather than every ungrouped face on the mesh.
  */
 export class SelectPolyGroupLiteMeshOp extends SelectNearestLiteMeshOp {
-  static tooldef() {
+  static tooldef(): ToolDef {
     return {
+      ...super.tooldef(),
       toolpath: 'litemesh.select_polygroup',
       uiname  : 'Select Poly Group',
       icon    : Icons.SCULPT_POLYGROUP,
-      modal   : SelectNearestHandler,
-      inputs: {
-        toggle: new BoolProperty(false).private(),
-        x     : new FloatProperty(0).private(),
-        y     : new FloatProperty(0).private(),
-        useXY : new BoolProperty(false).private(),
-      },
     }
   }
 
-  _pickAndSelect(ctx: ToolContext, lx: number, ly: number): number {
-    const view3d = (ctx as unknown as PickCtx).view3d
-    const object = (ctx as unknown as PickCtx).object
+  pickAt(ctx: ToolContext, x: number, y: number): void {
+    this.inputs.domain.setValue(2)
+    this._pick(ctx, 2, x, y)
+  }
+
+  exec(ctx: ToolContext) {
     const mesh = this._getMesh(ctx)
-    if (!view3d || !object || !mesh) {
-      return -1
-    }
-
-    const obmatrix = object.outputs.matrix.getValue()
-    const {origin, dir} = localRay(view3d, obmatrix, lx, ly)
-    const idx = mesh.pickFace(origin, dir)
-    if (idx < 0) {
-      return -1
-    }
-
-    const group = mesh.faceGroup(idx)
-    if (group === 0) {
-      return -1
+    const face = mesh ? pickedElement(mesh, 2, this.inputs) : -1
+    const group = mesh && face >= 0 ? mesh.faceGroup(face) : 0
+    if (!mesh || group === 0) {
+      return
     }
 
     const log = this._log()
@@ -612,15 +616,13 @@ export class SelectPolyGroupLiteMeshOp extends SelectNearestLiteMeshOp {
       log.selectAllElems(mesh.mesh, d, 0)
     }
     const n = mesh.selectPolyGroup(log, group)
-    log.setActiveElem(2, idx)
+    log.setActiveElem(2, face)
     log.selectionEndStep()
     this._logStepId = log.lastStepId()
 
-    if (n === 0) {
-      return -1
+    if (n > 0) {
+      this._refreshOverlay(mesh, log)
     }
-    this._refreshOverlay(mesh, log)
-    return idx
   }
 }
 
@@ -744,13 +746,11 @@ export class LiteMeshExtrudePolyGroupOp extends ToolOp {
  * edge mode selects the edge LOOP (end-to-end chain), ctrl-shift the edge RING
  * (the parallel edges a face loop crosses — "face loop edge select"), and face
  * mode the face loop. Selecting an already fully-selected loop deselects it
- * (loop toggle). Non-modal; the click position comes in via x/y.
+ * (loop toggle). Non-modal; the caller passes the click position to `pickAt`.
  */
-export class SelectLoopLiteMeshOp extends LiteMeshSelectOpBase<{
+export class SelectLoopLiteMeshOp extends LiteMeshPickOpBase<{
   mode: EnumProperty
-  x: FloatProperty
-  y: FloatProperty
-  ring: BoolProperty
+  kind: IntProperty
 }> {
   static tooldef() {
     return {
@@ -759,36 +759,35 @@ export class SelectLoopLiteMeshOp extends LiteMeshSelectOpBase<{
       icon    : Icons.SELECT_PATH,
       inputs: {
         mode: new EnumProperty(SelToolModes.ADD, {enum: SelToolModes}).private(),
-        x   : new FloatProperty(0).private(),
-        y   : new FloatProperty(0).private(),
-        ring: new BoolProperty(false).private(),
+        // 0 = edge loop, 1 = edge ring, 2 = face loop.
+        kind: new IntProperty(0).private(),
+        ...elementPickInputs(),
       },
     }
   }
 
-  exec(ctx: ToolContext) {
-    const view3d = (ctx as unknown as PickCtx).view3d
-    const object = (ctx as unknown as PickCtx).object
-    const mesh = this._getMesh(ctx)
-    if (!view3d || !object || !mesh) {
-      return
-    }
-    const seed = mesh.pickEdge(view3d as unknown as View3D, object, this.inputs.x.getValue(), this.inputs.y.getValue())
-    if (seed < 0) {
-      return
-    }
-    const ring = this.inputs.ring.getValue()
-    const domains = this._domains(ctx)
+  /** Picks the edge to start from, at a point in local mouse coords. */
+  pickAt(ctx: ToolContext, x: number, y: number, ring: boolean): void {
     // face mode (and not the explicit ring ask) walks the face loop; otherwise
     // the edge loop, or the edge ring under ctrl-shift.
+    const domains = this._domains(ctx)
     const faceMode = domains.includes(2) && !domains.includes(1) && !domains.includes(0)
-    const kind = faceMode && !ring ? 2 : ring ? 1 : 0
-    const state = this.inputs.mode.getValue() !== SelToolModes.SUB ? 1 : 0
+    this.inputs.kind.setValue(ring ? 1 : faceMode ? 2 : 0)
+    this._pick(ctx, 1, x, y)
+  }
 
+  exec(ctx: ToolContext) {
+    const mesh = this._getMesh(ctx)
+    const seed = mesh ? pickedElement(mesh, 1, this.inputs) : -1
+    if (!mesh || seed < 0) {
+      return
+    }
+
+    const state = this.inputs.mode.getValue() !== SelToolModes.SUB ? 1 : 0
     const log = this._log()
     log.selectionBeginStep()
     // Negative count = the loop was already fully selected and got toggled off.
-    const n = log.selectLoop(mesh.mesh, seed, kind, state)
+    const n = log.selectLoop(mesh.mesh, seed, this.inputs.kind.getValue(), state)
     if (n > 0) {
       log.setActiveElem(1, seed)
     }
@@ -803,8 +802,7 @@ export class SelectLoopLiteMeshOp extends LiteMeshSelectOpBase<{
  * the clicked vertex becomes the new active vertex. Click again to extend.
  */
 export class SelectPathLiteMeshOp extends LiteMeshSelectStrokeOpBase<{
-  start: IntProperty
-  verts: ListProperty<IntProperty>
+  path: FloatArrayProperty
   states: ListProperty<IntProperty>
 }> {
   static tooldef() {
@@ -814,33 +812,34 @@ export class SelectPathLiteMeshOp extends LiteMeshSelectStrokeOpBase<{
       icon    : Icons.SELECT_PATH,
       modal   : SelectPathHandler,
       inputs: {
-        // The active vertex before the first click, or -1. A project does not save it.
-        start : new IntProperty(-1).private(),
-        // The clicked vertices, and whether each click selects or deselects.
-        verts : new ListProperty<IntProperty>(new IntProperty()).private(),
+        // The active vertex before the first click, which a project does not save, and then
+        // each clicked vertex, all as a `vertRef`.
+        path  : new FloatArrayProperty().private(),
+        // Whether each click selects or deselects.
         states: new ListProperty<IntProperty>(new IntProperty()).private(),
       },
     }
   }
 
-  addClick(vert: number, state: number): void {
-    const {start, verts, states} = this.inputs
-    if (verts.length === 0) {
-      start.setValue(this._log().activeVert())
+  addClick(mesh: LiteMesh, vert: number, state: number): void {
+    const {path, states} = this.inputs
+    const verts = path.getValue().length === 0 ? [this._log().activeVert(), vert] : [vert]
+    for (const n of verts.flatMap((v) => vertRef(mesh, v))) {
+      path.push(n)
     }
-    verts.push(vert)
     states.push(state)
   }
 
   protected _editCount(): number {
-    return this.inputs.verts.length
+    return Math.max(this.inputs.path.getValue().length / VERT_REF_SIZE - 1, 0)
   }
 
   protected _applyEdit(mesh: LiteMesh, log: IMeshLogSelect, i: number): void {
-    const vert = this.inputs.verts.getListItem(i) as number
+    const path = this.inputs.path.getValue()
+    const vert = findVert(mesh, path, i + 1)
     const state = this.inputs.states.getListItem(i) as number
     if (i === 0) {
-      log.setActiveElem(0, this.inputs.start.getValue())
+      log.setActiveElem(0, findVert(mesh, path, 0))
     }
 
     // From-active path select. With no prior active vertex the C++ side just

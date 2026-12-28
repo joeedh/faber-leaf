@@ -2890,8 +2890,8 @@ export class LiteMesh extends SceneObjectData {
 
   /** Unproject the 4 screen-rect corners at the near + far clip planes → 8
    * object-local corners (the SpatialTree builds + orients the frustum planes).
-   * Shared by castScreenRect (picking) and selectRect (box-modeling). */
-  private _rectCorners(view3d: View3D, object: SceneObject, min: Vector2, max: Vector2): Vector3[] {
+   * Shared by castScreenRect (picking) and selectFrustum (box-modeling). */
+  rectCorners(view3d: View3D, object: SceneObject, min: Vector2, max: Vector2): Vector3[] {
     const obmatrix = object.outputs.matrix.getValue()
     // clip→local = (rendermat∘obmat)^-1 — path.ux multiply applies its ARGUMENT
     // first, so compose as load(rendermat).multiply(obmat) before inverting.
@@ -2929,7 +2929,7 @@ export class LiteMesh extends SceneObjectData {
     min: Vector2,
     max: Vector2
   ): ScreenPickResult {
-    const local = this._rectCorners(view3d, object, min, max)
+    const local = this.rectCorners(view3d, object, min, max)
     const f3 = (v: Vector3) => this.wasm.float3([v[0], v[1], v[2]]) as never
 
     const faces = this._intVecOut()
@@ -3182,17 +3182,8 @@ export class LiteMesh extends SceneObjectData {
     )
   }
 
-  /** Box (frustum) select over a screen rectangle: pick + select in C++. */
-  selectRect(
-    view3d: View3D,
-    object: SceneObject,
-    min: Vector2,
-    max: Vector2,
-    domain: number,
-    state: number,
-    log: IMeshLogSelect
-  ): void {
-    const local = this._rectCorners(view3d, object, min, max)
+  /** Select what is inside the frustum of {@link rectCorners}: pick + select in C++. */
+  selectFrustum(local: Vector3[], domain: number, state: number, log: IMeshLogSelect): void {
     const f3 = (v: Vector3) => this.wasm.float3([v[0], v[1], v[2]])
     log.selectScreenRect(
       this.mesh,

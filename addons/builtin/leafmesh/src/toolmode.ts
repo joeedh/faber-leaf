@@ -294,9 +294,7 @@ leafmesh.LeafMeshToolMode {
     }
 
     const op = new SelectNearestLeafMeshOp()
-    op.inputs.useXY.setValue(true)
-    op.inputs.x.setValue(x)
-    op.inputs.y.setValue(y)
+    op.pickAt(ctx, x, y)
     op.inputs.toggle.setValue(e.shiftKey)
     // the click position is already known; skip the modal wait
     ctx.toolstack.execTool(ctx, op, undefined, {modal: false})

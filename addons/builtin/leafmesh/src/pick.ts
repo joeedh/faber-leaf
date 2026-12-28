@@ -46,22 +46,37 @@ function clipFromLocal(view3d: View3D, object: SceneObject): Matrix4 {
 }
 
 /**
+ * How the view shows the object: a matrix from its local space to homogeneous
+ * pixels, with y down. A tool can keep one, to pick again when the view has changed.
+ */
+export function pixelsFromLocal(view3d: View3D, object: SceneObject): Matrix4 {
+  const [width, height] = view3d.size!
+  const mat = new Matrix4()
+  mat.translate(width * 0.5, height * 0.5, 0)
+  mat.scale(width * 0.5, -height * 0.5, 1)
+  mat.multiply(clipFromLocal(view3d, object))
+  return mat
+}
+
+/**
  * Project object-local points straight to screen, skipping world space. `depth`
  * is NDC z, which orders hits under an orthographic camera too — `w` only does
  * so under perspective, and is used here purely to reject what sits behind the
  * eye.
  */
-function localProjector(view3d: View3D, object: SceneObject): Projector {
-  const mat = clipFromLocal(view3d, object)
-  const tmp = new Vector3()
+export function pixelProjector(mat: Matrix4): Projector {
+  const tmp = new Vector4()
 
   return (x, y, z) => {
-    tmp[0] = x
-    tmp[1] = y
-    tmp[2] = z
-    const w = view3d.project(tmp, mat)
-    return w > 0 ? {x: tmp[0], y: tmp[1], depth: tmp[2]} : undefined
+    tmp.loadXYZW(x, y, z, 1)
+    tmp.multVecMatrix(mat)
+    const w = tmp[3]
+    return w > 0 ? {x: tmp[0] / w, y: tmp[1] / w, depth: tmp[2] / w} : undefined
   }
+}
+
+function localProjector(view3d: View3D, object: SceneObject): Projector {
+  return pixelProjector(pixelsFromLocal(view3d, object))
 }
 
 /** The near→far segment through `mpos`, in object-local space. */
@@ -83,7 +98,7 @@ function localRay(view3d: View3D, object: SceneObject, mpos: Vector2): {origin: 
  * Which domains a mask asks for. Vertices when it names none, matching
  * LiteMesh: brush and box select are vertex-centric everywhere else too.
  */
-function wantedDomains(selectMask: number): PickDomainName[] {
+export function wantedDomains(selectMask: number): PickDomainName[] {
   const out: PickDomainName[] = []
 
   if (selectMask & SelMask.VERTEX) {

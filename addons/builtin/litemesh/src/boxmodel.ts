@@ -284,16 +284,12 @@ BoxModelToolMode {
 
     if (isDouble) {
       const op = new SelectLoopLiteMeshOp()
-      op.inputs.x.setValue(x)
-      op.inputs.y.setValue(y)
-      op.inputs.ring.setValue(e.shiftKey)
+      op.pickAt(ctx, x, y, e.shiftKey)
       ctx.toolstack.execTool(ctx, op)
       return true
     }
     const op = new SelectNearestLiteMeshOp()
-    op.inputs.useXY.setValue(true)
-    op.inputs.x.setValue(x)
-    op.inputs.y.setValue(y)
+    op.pickAt(ctx, x, y)
     // Blender semantics: plain click replaces the selection, shift toggles.
     op.inputs.toggle.setValue(e.shiftKey)
     // click position is already known; skip the modal wait

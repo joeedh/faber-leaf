@@ -18,6 +18,8 @@ const RING_SEG = 16
  * a snap is active.
  */
 export class MarkEdgePathHandler extends ToolHandler<MarkEdgePathBaseOp, ViewContext> {
+  /** The vert at the end of the chain. */
+  private _last = -1
   /** Cached world-space endpoint pairs for the committed segments (so a
    * mousemove redraw doesn't recompute every path). */
   private _committed: [Vector3, Vector3][] = []
@@ -144,12 +146,11 @@ export class MarkEdgePathHandler extends ToolHandler<MarkEdgePathBaseOp, ViewCon
   private _linesTo(v: number): [Vector3, Vector3][] {
     const {object} = this.ctx!
     const mesh = this.op._getMesh(this.ctx!)
-    const anchor = this.op.chain.at(-1)
 
-    if (!object || !mesh || anchor === undefined || v < 0 || v === anchor) {
+    if (!object || !mesh || this._last < 0 || v < 0 || v === this._last) {
       return []
     }
-    return this._segmentLines(mesh, object.outputs.matrix.getValue(), anchor, v)
+    return this._segmentLines(mesh, object.outputs.matrix.getValue(), this._last, v)
   }
 
   private _redraw(): void {
@@ -184,16 +185,17 @@ export class MarkEdgePathHandler extends ToolHandler<MarkEdgePathBaseOp, ViewCon
     }
 
     const {vert} = this._pick(e)
-    const {chain} = this.op
-    if (vert < 0 || vert === chain.at(-1)) {
+    const mesh = this.op._getMesh(this.ctx!)
+    if (!mesh || vert < 0 || vert === this._last) {
       return
     }
 
     this._committed.push(...this._linesTo(vert))
-    chain.push(vert)
-    if (chain.length > 1) {
+    this.op.addVert(mesh, vert)
+    if (this._last >= 0) {
       this.apply()
     }
+    this._last = vert
 
     this._hoverLines = []
     this._snapRing = []

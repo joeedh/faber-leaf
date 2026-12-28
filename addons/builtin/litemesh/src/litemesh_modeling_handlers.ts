@@ -1,14 +1,12 @@
 /**
  * The gestures of the ops in `litemesh_modeling_ops.ts`. A handler turns the
- * pointer into its op's inputs and applies it; the op does the picking, the
- * edit and the undo.
+ * pointer into its op's inputs and applies it; the op does the edit and the undo.
  */
 import {GestureStart, Matrix4, ToolOpAny, Vector2, Vector3, Vector4} from '../../../../scripts/path.ux/scripts/pathux'
-import type {ViewContext} from '../../../../scripts/core/context'
+import type {ToolContext, ViewContext} from '../../../../scripts/core/context'
 import {SelToolModes} from '../../../../scripts/core/select_types'
 import {View3DHandler} from '../../../../scripts/editors/view3d/view3d_ops_base'
 import type {
-  LiteMeshAssignMaterialPolyGroupOp,
   LiteMeshInsetOp,
   LiteMeshLoopCutOp,
   SelectBoxLiteMeshOp,
@@ -31,6 +29,8 @@ abstract class OverdrawHandler<Op extends ToolOpAny> extends View3DHandler<Op> {
 /** Drags the rectangle of a box select. Shift deselects. */
 export class SelectBoxHandler extends OverdrawHandler<SelectBoxLiteMeshOp> {
   mdown = false
+  private _from = new Vector2()
+  private _to = new Vector2()
 
   on_pointerdown(e: PointerEvent): void {
     if (e.button === 2) {
@@ -40,11 +40,8 @@ export class SelectBoxHandler extends OverdrawHandler<SelectBoxLiteMeshOp> {
 
     this.inputs.mode.setValue(e.shiftKey ? SelToolModes.SUB : SelToolModes.ADD)
 
-    const m = this.ctx!.view3d.getLocalMouse(e.x, e.y)
-    this.inputs.x1.setValue(m[0])
-    this.inputs.y1.setValue(m[1])
-    this.inputs.x2.setValue(m[0])
-    this.inputs.y2.setValue(m[1])
+    this._from.load(this.ctx!.view3d.getLocalMouse(e.x, e.y))
+    this._to.load(this._from)
     this.mdown = true
   }
 
@@ -53,14 +50,13 @@ export class SelectBoxHandler extends OverdrawHandler<SelectBoxLiteMeshOp> {
       return
     }
 
-    const m = this.ctx!.view3d.getLocalMouse(e.x, e.y)
-    this.inputs.x2.setValue(m[0])
-    this.inputs.y2.setValue(m[1])
+    this._to.load(this.ctx!.view3d.getLocalMouse(e.x, e.y))
     this._drawRect()
   }
 
   on_pointerup(_e: PointerEvent): void {
     if (this.mdown) {
+      this.op.setRect(this.ctx!, this._from, this._to)
       this.apply()
     }
     this.end()
@@ -78,10 +74,8 @@ export class SelectBoxHandler extends OverdrawHandler<SelectBoxLiteMeshOp> {
       return
     }
 
-    const ax = this.inputs.x1.getValue()
-    const ay = this.inputs.y1.getValue()
-    const bx = this.inputs.x2.getValue()
-    const by = this.inputs.y2.getValue()
+    const [ax, ay] = this._from
+    const [bx, by] = this._to
 
     overdraw.clear()
     overdraw.line([ax, ay], [bx, ay], 'white')
@@ -155,8 +149,11 @@ export class SelectCircleHandler extends OverdrawHandler<SelectCircleLiteMeshOp>
   }
 }
 
+/** An op that keeps what is at a point in local mouse coords. */
+type PickingOp = ToolOpAny & {pickAt(ctx: ToolContext, x: number, y: number): void}
+
 /** Waits for a click on the mesh, and runs the op there. The right button cancels. */
-abstract class ClickHandler<Op extends ToolOpAny> extends View3DHandler<Op> {
+export class ClickHandler<Op extends PickingOp = PickingOp> extends View3DHandler<Op> {
   on_pointerdown(e: PointerEvent): void {
     const ctx = this.ctx!
     if (e.button === 2) {
@@ -168,28 +165,17 @@ abstract class ClickHandler<Op extends ToolOpAny> extends View3DHandler<Op> {
     }
 
     const m = ctx.view3d.getLocalMouse(e.x, e.y)
-    this.setInputs(m[0], m[1], e)
+    this.op.pickAt(ctx, m[0], m[1])
     this.apply()
     this.end()
   }
-
-  protected abstract setInputs(x: number, y: number, e: PointerEvent): void
 }
 
 /** Shift toggles the element instead of replacing the selection with it. */
 export class SelectNearestHandler extends ClickHandler<SelectNearestLiteMeshOp> {
-  protected setInputs(x: number, y: number, e: PointerEvent): void {
+  on_pointerdown(e: PointerEvent): void {
     this.inputs.toggle.setValue(e.shiftKey)
-    this.inputs.x.setValue(x)
-    this.inputs.y.setValue(y)
-    this.inputs.useXY.setValue(true)
-  }
-}
-
-export class AssignMaterialPolyGroupHandler extends ClickHandler<LiteMeshAssignMaterialPolyGroupOp> {
-  protected setInputs(x: number, y: number): void {
-    this.inputs.x.setValue(x)
-    this.inputs.y.setValue(y)
+    super.on_pointerdown(e)
   }
 }
 
@@ -214,7 +200,7 @@ export class SelectPathHandler extends View3DHandler<SelectPathLiteMeshOp> {
       return
     }
 
-    this.op.addClick(vert, e.shiftKey ? 0 : 1)
+    this.op.addClick(mesh, vert, e.shiftKey ? 0 : 1)
     this.apply()
   }
 }

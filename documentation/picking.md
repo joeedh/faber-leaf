@@ -142,11 +142,16 @@ unit-test in isolation (`tests/unit/isect_frustum.test.ts`).
 
 | Op | File | Calls |
 |---|---|---|
-| `SelectCircleLeafMeshOp` (brush) | `addons/builtin/leafmesh/src/select_ops.ts` | `data.castScreenCircle(...)` |
-| `SelectBoxLeafMeshOp` (element box) | `addons/builtin/leafmesh/src/select_ops.ts` | `data.castScreenRect(...)` |
-| `SelectNearestLeafMeshOp` (element click) | `addons/builtin/leafmesh/src/select_ops.ts` | `data.findNearest(...)` |
+| `SelectCircleLeafMeshOp` (brush) | `addons/builtin/leafmesh/src/select_ops.ts` | `pickScreenCircle(...)` |
+| `SelectBoxLeafMeshOp` (element box) | `addons/builtin/leafmesh/src/select_ops.ts` | `pickScreenRect(...)` |
+| `SelectNearestLeafMeshOp` (element click) | `addons/builtin/leafmesh/src/select_ops.ts` | `pickScreenCircle(...)` |
 | `ObjectBoxSelectOp` (object box) | `scripts/sceneobject/selectops.js` | `ob.data.castScreenRect(...)` for every visible object |
 | `ObjectSelectOneOp` (click) | `scripts/sceneobject/selectops.js` | via `FindNearest` |
+
+The LeafMesh ops save the view they picked in, as a matrix from the object's space
+to pixels (`pixelsFromLocal`), next to their screen positions. They query
+`pick_geom.ts` through that matrix, so that a redo picks the same elements from
+another view.
 
 Element ops register from their addon's `register(api)` hook
 (`api.registerAll(..., ...LEAFMESH_SELECT_OPS, ...)`). The object box-select

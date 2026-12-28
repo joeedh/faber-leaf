@@ -1,4 +1,5 @@
 import {
+  FloatArrayProperty,
   FloatProperty,
   IntProperty,
   BoolProperty,
@@ -20,6 +21,7 @@ import {makeDefaultMaterial} from '../../../../scripts/core/material'
 import {FeatureFlags} from '@framework/api'
 import {Icons} from '../../../../scripts/editors/icon_enum.js'
 import {MarkEdgePathHandler} from './litemesh_mark_path_handler'
+import {findVert, VERT_REF_SIZE, vertRef} from './element_pick'
 import {SculptPaintOp} from './sculptcore_ops'
 
 export class LiteMeshOp<Inputs extends PropertySlots = {}, Outputs extends PropertySlots = {}> extends ToolOp<
@@ -1195,20 +1197,23 @@ export class MarkSeamOp extends LiteMeshAttrOp<{
     window.redraw_all?.()
   }
 
-  /** Draw the marked path as orange overlay lines (view3d.makeDrawLine). */
+  /** Draw the marked path as orange overlay lines (view3d.makeDrawLine), which are in world space. */
   _drawPath(ctx: ToolContext, mesh: LiteMesh, v0: number, v1: number) {
     const v3d = (
       ctx as unknown as {
         view3d?: {makeDrawLine(a: Vector3, b: Vector3, c: number[]): unknown}
       }
     ).view3d
-    if (!v3d) {
+    const matrix = ctx.object?.outputs.matrix.getValue()
+    if (!v3d || !matrix) {
       return
     }
     const c = mesh.edgePathCoords(v0, v1)
     for (let i = 0; i + 5 < c.length; i += 3) {
       const a = new Vector3([c[i], c[i + 1], c[i + 2]])
       const b = new Vector3([c[i + 3], c[i + 4], c[i + 5]])
+      a.multVecMatrix(matrix)
+      b.multVecMatrix(matrix)
       v3d.makeDrawLine(a, b, [1.0, 0.4, 0.0, 1.0])
     }
   }
@@ -1224,11 +1229,9 @@ export class MarkSeamOp extends LiteMeshAttrOp<{
  * (`pickVert` / `markEdgePath` / `edgePathCoords` / `featureVerts`). The
  * concrete seam / sharp subclasses only supply `_kind()` and the overlay colors.
  */
-export abstract class MarkEdgePathBaseOp extends LiteMeshAttrOp {
-  /** The picked verts, in order. */
-  chain: number[] = []
-  /** How many segments of the chain are marked. */
-  private _marked = 0
+export abstract class MarkEdgePathBaseOp extends LiteMeshAttrOp<{chain: FloatArrayProperty}> {
+  /** The verts of the chain that are dealt with: the edges between them are marked. */
+  private _verts: number[] = []
   /** Prior feature bit of every edge the chain touched, recorded the first time
    * each edge is seen (before it's marked), so undo restores the exact
    * pre-chain state instead of clearing pre-existing overlapping features. */
@@ -1240,8 +1243,21 @@ export abstract class MarkEdgePathBaseOp extends LiteMeshAttrOp {
   abstract committedColor(): number[]
   abstract hoverColor(): number[]
 
+  static markInputs() {
+    return {
+      // The picked verts in order, each as a `vertRef`.
+      chain: new FloatArrayProperty().private(),
+    }
+  }
+
+  addVert(mesh: LiteMesh, vert: number): void {
+    for (const n of vertRef(mesh, vert)) {
+      this.inputs.chain.push(n)
+    }
+  }
+
   undoPre(_ctx: ToolContext): void {
-    this._marked = 0
+    this._verts = []
     this._priorByEdge = new Map()
   }
   calcUndoMem(): number {
@@ -1256,9 +1272,14 @@ export abstract class MarkEdgePathBaseOp extends LiteMeshAttrOp {
     }
 
     const kind = this._kind()
-    for (; this._marked + 1 < this.chain.length; this._marked++) {
-      const a = this.chain[this._marked]
-      const b = this.chain[this._marked + 1]
+    const chain = this.inputs.chain.getValue()
+    while (this._verts.length * VERT_REF_SIZE < chain.length) {
+      const a = this._verts.at(-1)
+      const b = findVert(mesh, chain, this._verts.length)
+      this._verts.push(b)
+      if (a === undefined) {
+        continue
+      }
 
       for (const edge of mesh.edgePathEdges(a, b)) {
         if (!this._priorByEdge.has(edge)) {
@@ -1271,7 +1292,7 @@ export abstract class MarkEdgePathBaseOp extends LiteMeshAttrOp {
   }
 
   exec(ctx: ToolContext) {
-    this._marked = 0
+    this._verts = []
     this.reexec(ctx)
   }
 
@@ -1297,7 +1318,7 @@ export class MarkSeamInteractiveOp extends MarkEdgePathBaseOp {
       toolpath: 'litemesh.mark_seam_interactive',
       uiname  : 'Mark Seam',
       icon    : Icons.MARK_SEAM,
-      inputs  : {},
+      inputs  : MarkEdgePathBaseOp.markInputs(),
       modal   : MarkEdgePathHandler,
     }
   }
@@ -1321,7 +1342,7 @@ export class MarkSharpInteractiveOp extends MarkEdgePathBaseOp {
       toolpath: 'litemesh.mark_sharp_interactive',
       uiname  : 'Mark Sharp',
       icon    : Icons.MARK_SHARP,
-      inputs  : {},
+      inputs  : MarkEdgePathBaseOp.markInputs(),
       modal   : MarkEdgePathHandler,
     }
   }

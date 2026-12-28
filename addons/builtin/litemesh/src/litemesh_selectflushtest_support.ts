@@ -63,7 +63,7 @@ async function selectFlushTest(): Promise<SelectFlushTestResult> {
       const min = new Vector2([size[0] * fx0, size[1] * fy0])
       const max = new Vector2([size[0] * fx1, size[1] * fy1])
       meshlog.selectionBeginStep()
-      mesh.selectRect(view3d, objd, min, max, domain, 1, meshlog)
+      mesh.selectFrustum(mesh.rectCorners(view3d, objd, min, max), domain, 1, meshlog)
       meshlog.selectionEndStep()
     }
     const clearAll = async () => {

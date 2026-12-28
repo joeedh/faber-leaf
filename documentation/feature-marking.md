@@ -41,7 +41,10 @@ chain); `Esc` cancels.
 - **Undo** restores the *exact* pre-chain feature bit of every edge the chain
   touched (snapshotted on first sighting in `_priorByEdge`), rather than
   blanket-clearing the path — so a chain that overlapped a pre-existing feature
-  edge doesn't unset it on undo. `exec()` re-marks the whole chain on redo.
+  edge doesn't unset it on undo. `exec()` re-marks the whole chain on redo. The
+  chain is a saved input that holds each vertex's index and position
+  (`element_pick.ts`), so a reopened project can redo it even though saving a
+  mesh can renumber its vertices.
 
 The op is geometric and addon-owned: vertex picking is `mesh.pickVert` (the BVH
 ray pick), path-finding / flag-writing / feature-vert enumeration are all

@@ -85,6 +85,13 @@ queries):
 | Select shortest path | `litemesh.select_path()` | click | Dijkstra from the active vertex; endpoint becomes the new active vertex |
 | Select similar | `litemesh.select_similar(type=...)` | `Shift+G` menu | `Mesh::selectSimilar` — grows the selection with elements matching the active one under a criterion (face material/group/area/normal/coplanar/sides, edge length/direction/face-count/dihedral, vert normal/valence/face-count); `threshold` fuzzes the non-exact criteria |
 
+A tool that selects with the pointer saves what it picked in the object's space,
+never screen positions or bare element indices: the box saves its frustum, the
+circle its cones, a click the ray and the element's position, a path its
+vertices' positions (`element_pick.ts`). That lets a reopened project redo the
+selection from another view or in another selection mode, and after the save has
+renumbered the mesh's elements.
+
 `Shift+G` opens a popup (`buildSelectSimilarMenu`) with a submenu of criteria per
 enabled selection domain; each entry runs `select_similar` seeded from that
 domain's active element (Blender's "select similar to active", no extra click).

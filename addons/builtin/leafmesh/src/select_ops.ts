@@ -13,24 +13,27 @@
  * redo work, since redo is `undoPre` + `exec`.
  */
 
-import type {FindNearestRet, SceneObject, ToolContext, View3D, ViewContext} from '@framework/api'
+import type {SceneObject, ToolContext, View3D, ViewContext} from '@framework/api'
 import {ElementDomain, Icons, InvalidationKind, SelMask, SelToolModes} from '@framework/api'
 import {
   BoolProperty,
   EnumProperty,
   FloatArrayProperty,
   FloatProperty,
+  IntProperty,
+  Mat4Property,
   PropertySlots,
   ToolHandler,
   ToolOp,
-  Vector2,
 } from '@framework/pathux'
 import type {GestureStart, ToolOpAny} from '@framework/pathux'
 
 import {Domain} from './attrs.js'
 import {ELEM_NONE} from './elem_array.js'
 import {LeafMeshData} from './leafmesh.js'
+import {pixelProjector, pixelsFromLocal, wantedDomains} from './pick.js'
 import type {LeafMeshPickElem} from './pick_geom.js'
+import {nearestByDomain, pickScreenCircle, pickScreenRect} from './pick_geom.js'
 import type {SelectAction, SelectDomain, SelectionSnapshot, SimilarCriterion} from './select_geom.js'
 import {
   applySelection,
@@ -136,6 +139,36 @@ export abstract class LeafMeshSelectOpBase<
 }
 
 /**
+ * What a selection made in the view keeps, besides its place on the screen. It keeps no
+ * elements, because saving a mesh renumbers them.
+ */
+interface ViewPickSlots extends PropertySlots {
+  /** From the object's space to pixels. */
+  view: Mat4Property
+  /** The domains that the selection mode had enabled, as a `SelMask`. Zero is no selection at all. */
+  domains: IntProperty
+}
+
+/** The base of the selections made in the view, which pick again when they redo. */
+abstract class LeafMeshPickOpBase<Inputs extends PropertySlots> extends LeafMeshSelectOpBase<Inputs & ViewPickSlots> {
+  static pickInputs() {
+    return {
+      view   : new Mat4Property().private(),
+      domains: new IntProperty(0).private(),
+    }
+  }
+
+  /** Keeps the view that the gesture's screen positions belong to, and the domains it selects. */
+  keepView(ctx: ToolContext, domains = this._domains(ctx)): void {
+    const {view3d, object} = ctx as unknown as SelModalCtx
+    if (view3d !== undefined && object !== undefined) {
+      this.inputs.view.setValue(pixelsFromLocal(view3d, object))
+      this.inputs.domains.setValue(domains.reduce((mask, domain) => mask | domainToMask(domain), 0))
+    }
+  }
+}
+
+/**
  * Select all / none / auto (auto = all when nothing is selected, else none).
  * Operates on every domain rather than the active selection mode, so A never
  * leaves stale selection behind in a domain the mode has switched away from.
@@ -209,6 +242,7 @@ class SelectBoxHandler extends SelectHandler<SelectBoxLeafMeshOp> {
     }
 
     this.inputs.mode.setValue(e.shiftKey ? SelToolModes.SUB : SelToolModes.ADD)
+    this.op.keepView(this.ctx!)
 
     const m = view3d.getLocalMouse(e.x, e.y)
     this.inputs.x1.setValue(m[0])
@@ -260,7 +294,7 @@ class SelectBoxHandler extends SelectHandler<SelectBoxLeafMeshOp> {
  * Box select. The rubber band is drawn live; the selection itself is applied in
  * `exec`, once, when the drag commits — so redo replays it without the pointer.
  */
-export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
+export class SelectBoxLeafMeshOp extends LeafMeshPickOpBase<{
   mode: EnumProperty
   x1: FloatProperty
   y1: FloatProperty
@@ -279,29 +313,28 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
         y1  : new FloatProperty(0).private(),
         x2  : new FloatProperty(0).private(),
         y2  : new FloatProperty(0).private(),
+        ...LeafMeshPickOpBase.pickInputs(),
       },
     }
   }
 
   exec(ctx: ToolContext): void {
     const data = this._getData(ctx)
-    const {view3d, object} = (ctx as unknown as SelModalCtx) ?? {}
-    if (data === undefined || view3d === undefined || object === undefined) {
+    const {mode, x1, y1, x2, y2, view, domains} = this.getInputs()
+    if (data === undefined || domains === 0) {
       return
     }
 
-    const x1 = this.inputs.x1.getValue()
-    const y1 = this.inputs.y1.getValue()
-    const x2 = this.inputs.x2.getValue()
-    const y2 = this.inputs.y2.getValue()
-    const min = new Vector2([Math.min(x1, x2), Math.min(y1, y2)])
-    const max = new Vector2([Math.max(x1, x2), Math.max(y1, y2)])
-
-    const mask = this._domains(ctx).reduce((m, d) => m | domainToMask(d), 0)
-    const hit = data.castScreenRect(ctx as unknown as ViewContext, view3d, object, mask, min, max)
-    const action: SelectAction = this.inputs.mode.getValue() === SelToolModes.SUB ? 'sub' : 'add'
-
-    applyPicks(data, hit.elements as LeafMeshPickElem[], action)
+    const hits = pickScreenRect(
+      data.mesh,
+      pixelProjector(view),
+      wantedDomains(domains),
+      Math.min(x1, x2),
+      Math.min(y1, y2),
+      Math.max(x1, x2),
+      Math.max(y1, y2)
+    )
+    applyPicks(data, hits, mode === SelToolModes.SUB ? 'sub' : 'add')
     this._refresh(data)
   }
 }
@@ -309,8 +342,6 @@ export class SelectBoxLeafMeshOp extends LeafMeshSelectOpBase<{
 /** Paints a selection with a circle, while the button is held. */
 class SelectCircleHandler extends SelectHandler<SelectCircleLeafMeshOp> {
   mdown = false
-  /** What each element touched so far was last set to, by domain. */
-  private _touched = new Map<SelectDomain, Map<number, SelectAction>>()
 
   start(ctx: ViewContext, how?: GestureStart) {
     if (this.ended) {
@@ -321,45 +352,19 @@ class SelectCircleHandler extends SelectHandler<SelectCircleLeafMeshOp> {
     if (radius) {
       this.inputs.radius.setValue(radius)
     }
+    this.op.keepView(ctx)
     super.start(ctx, how)
   }
 
   private _stamp(e: PointerEvent): void {
-    const ctx = this.ctx!
-    const {view3d, object} = ctx as unknown as SelModalCtx
-    const data = this.op._getData(ctx)
-    if (view3d === undefined || object === undefined || data === undefined) {
+    const view3d = this.view3d
+    if (view3d === undefined) {
       return
     }
 
     const m = view3d.getLocalMouse(e.x, e.y)
-    const mask = this.op._domains(ctx).reduce((acc, d) => acc | domainToMask(d), 0)
-    const mpos = new Vector2([m[0], m[1]])
-    const hit = data.castScreenCircle(ctx, view3d, object, mask, mpos, this.inputs.radius.getValue())
-
-    const action = e.shiftKey ? 'sub' : 'add'
-    const elems = (hit.elements as LeafMeshPickElem[]).filter((elem) => this._touch(elem, action))
-
-    if (elems.length > 0) {
-      this.op.addStamp(elems, action)
-      this.apply()
-    }
-  }
-
-  /** Whether `action` changes what the drag last did to `elem`. */
-  private _touch(elem: LeafMeshPickElem, action: SelectAction): boolean {
-    const domain = PICK_DOMAIN[elem.type]
-    let touched = this._touched.get(domain)
-    if (touched === undefined) {
-      touched = new Map()
-      this._touched.set(domain, touched)
-    }
-
-    if (touched.get(elem.index) === action) {
-      return false
-    }
-    touched.set(elem.index, action)
-    return true
+    this.op.addStamp(m[0], m[1], e.shiftKey ? 0 : 1)
+    this.apply()
   }
 
   private _drawCircle(e: PointerEvent): void {
@@ -403,15 +408,15 @@ class SelectCircleHandler extends SelectHandler<SelectCircleLeafMeshOp> {
   }
 }
 
-/**
- * Circle/brush select. The drag records every change it makes, and `exec` replays
- * them all, so one drag is one undo step.
- */
-export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
+/** Numbers per stamp of a circle select: its centre, and 1 to select or 0 to deselect. */
+const STAMP_SIZE = 3
+
+/** Circle/brush select. `exec` repeats every stamp of the drag, so one drag is one undo step. */
+export class SelectCircleLeafMeshOp extends LeafMeshPickOpBase<{
   radius: FloatProperty
-  changes: FloatArrayProperty
+  stamps: FloatArrayProperty
 }> {
-  /** How much of `changes` has been applied. */
+  /** How much of `stamps` has been applied. */
   private _applied = 0
 
   static tooldef() {
@@ -421,20 +426,18 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
       icon    : Icons.CIRCLE_SEL,
       modal   : SelectCircleHandler,
       inputs: {
-        radius : new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
-        // For each change in order: its element's domain and index, and 1 to select or 0 to deselect.
-        changes: new FloatArrayProperty().private(),
+        radius: new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
+        stamps: new FloatArrayProperty().private(),
+        ...LeafMeshPickOpBase.pickInputs(),
       },
     }
   }
 
-  addStamp(elems: readonly LeafMeshPickElem[], action: 'add' | 'sub'): void {
-    const {changes} = this.inputs
-    for (const {type, index} of elems) {
-      changes.push(PICK_DOMAIN[type])
-      changes.push(index)
-      changes.push(action === 'add' ? 1 : 0)
-    }
+  addStamp(x: number, y: number, state: number): void {
+    const {stamps} = this.inputs
+    stamps.push(x)
+    stamps.push(y)
+    stamps.push(state)
   }
 
   undoPre(ctx: ToolContext): void {
@@ -442,17 +445,19 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
     this._applied = 0
   }
 
-  /** Applies only the changes added since the last run. */
+  /** Applies only the stamps added since the last run. */
   reexec(ctx: ToolContext): void {
     const data = this._getData(ctx)
-    if (data === undefined) {
+    const {radius, stamps, view, domains} = this.getInputs()
+    if (data === undefined || domains === 0) {
       return
     }
 
-    const changes = this.inputs.changes.getValue()
-    for (; this._applied < changes.length; this._applied += 3) {
-      const [domain, index, select] = changes.slice(this._applied, this._applied + 3)
-      applySelection(data.mesh, domain, [index], select ? 'add' : 'sub')
+    const project = pixelProjector(view)
+    for (; this._applied < stamps.length; this._applied += STAMP_SIZE) {
+      const [x, y, state] = stamps.slice(this._applied, this._applied + STAMP_SIZE)
+      const hits = pickScreenCircle(data.mesh, project, wantedDomains(domains), x, y, radius)
+      applyPicks(data, hits, state ? 'add' : 'sub')
     }
     this._refresh(data)
   }
@@ -473,9 +478,7 @@ class SelectNearestHandler extends SelectHandler<SelectNearestLeafMeshOp> {
     }
 
     const m = view3d.getLocalMouse(e.x, e.y)
-    this.inputs.x.setValue(m[0])
-    this.inputs.y.setValue(m[1])
-    this.inputs.useXY.setValue(true)
+    this.op.pickAt(this.ctx!, m[0], m[1])
     this.inputs.toggle.setValue(e.shiftKey)
 
     this.apply()
@@ -483,16 +486,18 @@ class SelectNearestHandler extends SelectHandler<SelectNearestLeafMeshOp> {
   }
 }
 
+/** How many pixels a click can miss an element by. */
+const CLICK_RADIUS = 1
+
 /**
  * Click select: plain click replaces, shift toggles, and the picked element
- * becomes active. A caller that already has the position sets `x`/`y`/`useXY`
- * and runs it non-modally.
+ * becomes active. A caller that already has the position calls `pickAt` and runs
+ * it non-modally.
  */
-export class SelectNearestLeafMeshOp extends LeafMeshSelectOpBase<{
+export class SelectNearestLeafMeshOp extends LeafMeshPickOpBase<{
   toggle: BoolProperty
   x: FloatProperty
   y: FloatProperty
-  useXY: BoolProperty
 }> {
   static tooldef() {
     return {
@@ -504,24 +509,27 @@ export class SelectNearestLeafMeshOp extends LeafMeshSelectOpBase<{
         toggle: new BoolProperty(false).private(),
         x     : new FloatProperty(0).private(),
         y     : new FloatProperty(0).private(),
-        useXY : new BoolProperty(false).private(),
+        ...LeafMeshPickOpBase.pickInputs(),
       },
     }
   }
 
+  /** Keeps a click at a point in local mouse coords, for `exec` to select there. */
+  pickAt(ctx: ToolContext, x: number, y: number): void {
+    this.inputs.x.setValue(x)
+    this.inputs.y.setValue(y)
+    this.keepView(ctx, [this._pickDomain(ctx)])
+  }
+
   exec(ctx: ToolContext): void {
     const data = this._getData(ctx)
-    const {view3d, object} = (ctx as unknown as SelModalCtx) ?? {}
-    if (data === undefined || view3d === undefined || object === undefined || !this.inputs.useXY.getValue()) {
+    const {toggle, x, y, view, domains} = this.getInputs()
+    if (data === undefined || domains === 0) {
       return
     }
 
-    const domain = this._pickDomain(ctx)
-    const mpos = new Vector2([this.inputs.x.getValue(), this.inputs.y.getValue()])
-    const hits = data.findNearest(ctx as unknown as ViewContext, view3d, object, domainToMask(domain), mpos, 1)
-    const elem = nearestPick(hits)
-
-    const toggle = this.inputs.toggle.getValue()
+    const hits = pickScreenCircle(data.mesh, pixelProjector(view), wantedDomains(domains), x, y, CLICK_RADIUS)
+    const [elem] = nearestByDomain(hits).values()
 
     if (elem === undefined) {
       // Clicking empty space clears, which is what every modeler does.
@@ -532,7 +540,7 @@ export class SelectNearestLeafMeshOp extends LeafMeshSelectOpBase<{
       return
     }
 
-    const target = PICK_DOMAIN[elem.type] ?? domain
+    const target = PICK_DOMAIN[elem.type]
     if (!toggle) {
       this._clearAll(data)
     }
@@ -644,23 +652,6 @@ function domainToMask(domain: SelectDomain): number {
  */
 function toElementDomain(domain: SelectDomain): ElementDomain {
   return domain as unknown as ElementDomain
-}
-
-/** `findNearest` answers one hit per domain; take the closest of them. */
-function nearestPick(hits: FindNearestRet[] | undefined): LeafMeshPickElem | undefined {
-  let best: LeafMeshPickElem | undefined
-  let bestDis = Infinity
-
-  for (const hit of hits ?? []) {
-    const elem = hit.data as LeafMeshPickElem | undefined
-    const dis = hit.dis ?? Infinity
-
-    if (elem !== undefined && PICK_DOMAIN[elem.type] !== undefined && dis < bestDis) {
-      best = elem
-      bestDis = dis
-    }
-  }
-  return best
 }
 
 /** Apply a pick result, grouping by domain so `replace` clears only once. */

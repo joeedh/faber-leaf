@@ -15,26 +15,40 @@ import {isDefaultBackendPass} from './split'
 
 const BUNDLE = Path.join(REPO_ROOT, 'build', 'entry_point.js')
 
-/** The selected vertices, edges and faces. */
-type Selection = number[][]
+/** The selected vertices, edges and faces by position, since saving a mesh can renumber them. */
+type Selection = string[][]
 
 interface EvalResult {
   error?: string
   selections: Record<string, Selection>
+  /** The marked seams, the sharp edges and the material of each face, which has one. */
+  marks: Record<string, string[][]>
   /** Sum of the squared vertex positions. */
   meshes: Record<string, number>
   /** How many vertices a stroke moved. */
   moved: Record<string, number>
   /** Whether the engine's brush culled backfaces, by stroke. */
   culls: Record<string, boolean>
-  /** The ends of the preview's lines, in the space of the object. */
-  preview: number[][]
+  /** The ends of the lines that a tool drew, in the space of the object. */
+  lines: Record<string, number[][]>
+  /** Whether saving the mesh renumbers its vertices, its edges and its faces. */
+  renumbered: boolean[]
 }
+
+const emptyResult = (): EvalResult => ({
+  selections: {},
+  marks     : {},
+  meshes    : {},
+  moved     : {},
+  culls     : {},
+  lines     : {},
+  renumbered: [],
+})
 
 /** An app session: helpers, then `steps`, which fill in the result. */
 function session(dir: string, steps: string): string {
   return `(async () => {
-  const r = {selections: {}, meshes: {}, moved: {}, culls: {}, preview: []}
+  const r = ${JSON.stringify(emptyResult())}
   globalThis.__evalTestResult = r
 
   try {
@@ -85,23 +99,106 @@ function session(dir: string, steps: string): string {
       click(0.5, 0.5, {button: 2})
       await sleep(200)
     }
+    /** A left click as the view passes it to the toolmode. */
+    const toolmodeClick = (x, y, init) => {
+      const {size} = ctx().view3d
+      ctx().toolmode.on_mousedown(new PointerEvent('pointerdown', init), x * size[0], y * size[1])
+    }
     const lookFromElsewhere = () => {
       const cam = ctx().view3d.activeCamera
       cam.pos.loadXYZ(-15, 22, -9)
       cam.regen_mats()
     }
 
+    const place = (co) => co.map((n) => Math.round(n * 1000) / 1000 + 0).join(' ')
+    /** The place of each vertex, edge and face, by its index. */
+    const places = () => {
+      const {data} = ctx().object
+      const live = data._intVecOut()
+      data.mesh.liveElems(2, live.vec)
+      const all = [new Map(), new Map(), new Map()]
+      for (const face of Array.from(live.read())) {
+        for (const [domain, list, size] of [[0, 'faceVertList', 3], [1, 'faceEdgeList', 6]]) {
+          const idx = data._intVecOut()
+          const co = data._floatVecOut()
+          data.mesh[list](face, idx.vec, co.vec)
+          const elems = Array.from(idx.read())
+          const coords = Array.from(co.read())
+          for (const [i, elem] of elems.entries()) {
+            const ends = coords.slice(i * size, (i + 1) * size)
+            all[domain].set(elem, size === 3 ? place(ends) : place([0, 1, 2].map((k) => (ends[k] + ends[k + 3]) / 2)))
+          }
+          if (domain === 0) {
+            all[2].set(face, elems.map((v) => all[0].get(v)).sort().join(', '))
+          }
+        }
+      }
+      return all
+    }
+    const placesOf = (domain, test) => [...domain].filter(([elem]) => test(elem)).map(([, at]) => at).sort()
     const selected = () => {
       const {mesh} = ctx().object.data
-      const count = ctx().object.data.dumpVertCo().co.length * 3
-      return [0, 1, 2].map((domain) =>
-        Array.from({length: count}, (_, i) => i).filter((i) => mesh.elemSelected(domain, i))
-      )
+      return places().map((domain, i) => placesOf(domain, (elem) => mesh.elemSelected(i, elem)))
+    }
+    const marked = () => {
+      const {mesh} = ctx().object.data
+      const [, edges, faces] = places()
+      return [
+        placesOf(edges, (edge) => mesh.edgeFlagKind(edge, 0)),
+        placesOf(edges, (edge) => mesh.edgeFlagKind(edge, 1)),
+        placesOf(faces, (face) => mesh.faceMaterial(face)),
+      ]
     }
     const leaf = () => _addons.getAddonAPI('leafmesh').exports.leafmesh
     const leafSelected = () => {
-      const {Domain, listSelected} = leaf()
-      return [Domain.VERT, Domain.EDGE, Domain.FACE].map((domain) => listSelected(ctx().object.data.mesh, domain))
+      const {listSelected, elementPoint} = leaf()
+      const {mesh} = ctx().object.data
+      return Object.entries({vert: 0, edge: 1, face: 4}).map(([name, domain]) =>
+        listSelected(mesh, domain).map((elem) => {
+          const co = [0, 0, 0]
+          elementPoint(mesh, name, elem, co)
+          return place(co)
+        }).sort()
+      )
+    }
+
+    /** Runs each gesture, records what it left as "name", and undoes them all. */
+    const record = async (gestures, look) => {
+      const first = stack().cur
+      const steps = {}
+      for (const [name, gesture] of Object.entries(gestures)) {
+        const before = stack().cur
+        await gesture()
+        await sleep(100)
+        steps[name] = stack().cur - before
+        look(name)
+      }
+      while (stack().cur > first) {
+        await stack().undo()
+      }
+      nodefs.writeFileSync(pathOf('steps.json'), JSON.stringify(steps))
+    }
+    /** Redoes what record() undid, and records it as "name, reopened". */
+    const redoAll = async (look) => {
+      for (const [name, count] of Object.entries(JSON.parse(nodefs.readFileSync(pathOf('steps.json'), 'utf8')))) {
+        for (let i = 0; i < count; i++) {
+          await stack().redo()
+        }
+        look(name + ', reopened')
+      }
+    }
+
+    /** The ends of the lines drawn in the view, in the space of the object. */
+    const drawnLines = () => {
+      const {view3d, object} = ctx()
+      const matrix = object.outputs.matrix.getValue()
+      const inverse = new matrix.constructor(matrix)
+      inverse.invert()
+      return [...view3d.drawlines].flatMap(({v1, v2}) => [v1, v2]).map((v) => {
+        const local = new object.location.constructor(v)
+        local.multVecMatrix(inverse)
+        return [local[0], local[1], local[2]]
+      })
     }
     const meshSum = () =>
       ctx().object.data.dumpVertCo().co.reduce((sum, co) => sum + co[0] ** 2 + co[1] ** 2 + co[2] ** 2, 0)
@@ -116,7 +213,7 @@ function session(dir: string, steps: string): string {
 /** The cube's half-extent, which its flat sides give the preview to lie on. */
 const SIZE = 6
 
-const LOOP_CUT = `
+const MOVE_OBJECT = `
     ctx().scene.switchToolMode('boxmodel')
     const {object} = ctx()
     object.location.loadXYZ(3, -2, 1)
@@ -124,24 +221,23 @@ const LOOP_CUT = `
     object.scale.loadXYZ(1.5, 1, 0.75)
     object.graphUpdate()
     await sleep(200)
-    _sculptcoreStrokeTester.frameMeshInCamera()
+    _sculptcoreStrokeTester.frameMeshInCamera()`
+
+const LINES = `
+    ${MOVE_OBJECT}
 
     await exec('litemesh.loop_cut()')
     pointer('pointermove', 0.5, 0.5)
-    const matrix = object.outputs.matrix.getValue()
-    const inverse = new matrix.constructor(matrix)
-    inverse.invert()
-    for (const {v1, v2} of ctx().view3d.drawlines) {
-      for (const v of [v1, v2]) {
-        const local = new object.location.constructor(v)
-        local.multVecMatrix(inverse)
-        r.preview.push([local[0], local[1], local[2]])
-      }
-    }
-    await rightClick()`
+    r.lines['loop cut'] = drawnLines()
+    await rightClick()
+
+    ctx().view3d.resetDrawLines()
+    await exec('litemesh.mark_seam(vStart=0 vEnd=40)')
+    r.lines.seam = drawnLines()
+    await stack().undo()`
 
 const SELECT = `
-    ${LOOP_CUT}
+    ${LINES}
 
     const {toolmode} = ctx()
     toolmode.boxModelSelMode = 3
@@ -190,10 +286,113 @@ const REDO_SELECT = `
     await stack().redo()
     r.selections['old circle, reopened'] = selected()`
 
+/** A stroke that merges vertices leaves gaps in the numbering, which a save closes. */
+const PICKS = `
+    ${MOVE_OBJECT}
+    ctx().scene.switchToolMode('sculptcore')
+    await _sculptcoreStrokeTester.runStroke({
+      points: [[0.5, 0.35], [0.55, 0.35]], radius: 60, sculptTool: 0,
+      brushSettings: {strength: 0.01}, dyntopo: {edgeSizePercent: 200}
+    })
+    r.renumbered = places().map((domain) => Math.max(...domain.keys()) >= domain.size)
+    await _sculptcoreStrokeTester.runStroke({points: [[0.4, 0.5], [0.45, 0.5]], radius: 60, sculptTool: 18})
+    ctx().scene.switchToolMode('boxmodel')
+    await sleep(200)
+
+    const mode = (mode) => {
+      ctx().toolmode.boxModelSelMode = mode
+    }
+    const run = async (path, ...clicks) => {
+      await exec(path)
+      for (const [x, y, init] of clicks) {
+        click(x, y, init)
+      }
+      await rightClick()
+    }
+    const look = (name) => {
+      r.selections[name] = selected()
+      r.marks[name] = marked()
+    }
+
+    look('start')
+    await record({
+      'box': async () => {
+        mode(3)
+        await exec('litemesh.select_box()')
+        drag([[0.3, 0.3], [0.6, 0.6]])
+      },
+      'box, deselecting': async () => {
+        mode(1)
+        await exec('litemesh.select_box()')
+        drag([[0.4, 0.4], [0.5, 0.5]], {shiftKey: true})
+      },
+      'vertex': async () => {
+        mode(1)
+        await exec('litemesh.select_nearest()')
+        click(0.45, 0.4)
+      },
+      'edge': async () => {
+        mode(2)
+        await exec('litemesh.select_nearest()')
+        click(0.55, 0.45)
+      },
+      'face, toggled': async () => {
+        mode(4)
+        await exec('litemesh.select_nearest()')
+        click(0.4, 0.55, {shiftKey: true})
+      },
+      'vertex, by the toolmode': () => {
+        mode(1)
+        toolmodeClick(0.6, 0.5)
+      },
+      'edge loop, by the toolmode': () => {
+        mode(2)
+        toolmodeClick(0.5, 0.45)
+        toolmodeClick(0.5, 0.45)
+      },
+      'poly group': async () => {
+        mode(1)
+        await exec('litemesh.select_polygroup()')
+        click(0.42, 0.5)
+      },
+      'path': async () => {
+        mode(1)
+        await run('litemesh.select_path()', [0.6, 0.6], [0.4, 0.62])
+      },
+      'circle': async () => {
+        await exec('litemesh.select_circle()')
+        drag([[0.45, 0.5], [0.55, 0.5]])
+        await rightClick()
+      },
+      'seam': () => run('litemesh.mark_seam_interactive()', [0.4, 0.4], [0.6, 0.45], [0.55, 0.6]),
+      'sharp edge': () => run('litemesh.mark_sharp_interactive()', [0.45, 0.6], [0.6, 0.55]),
+      'material': async () => {
+        await exec('litemesh.assign_material_polygroup(slot=1)')
+        click(0.42, 0.5)
+      },
+    }, look)
+    look('undone')
+    save('picks.wproj')`
+
+const REDO_PICKS = `
+    await load('picks.wproj')
+    lookFromElsewhere()
+    ctx().toolmode.boxModelSelMode = 4
+    const look = (name) => {
+      r.selections[name] = selected()
+      r.marks[name] = marked()
+    }
+    look('loaded')
+    await redoAll(look)`
+
 const LEAF_SELECT = `
     _addons.enable('leafmesh')
     const data = new (leaf().LeafMeshData)()
+    const removed = leaf().makeCube(data.mesh, 1)
     leaf().makeCube(data.mesh, SIZE)
+    for (const vert of removed.verts) {
+      data.mesh.killVert(vert)
+    }
     ctx().datalib.add(data)
     ctx().object.data = data
     data.lib_addUser(ctx().object)
@@ -202,29 +401,63 @@ const LEAF_SELECT = `
     await sleep(500)
     _sculptcoreStrokeTester.frameMeshInCamera()
 
-    ctx().toolmode.leafMeshSelMode = 7
+    // LeafMesh takes a click on a vertex only
+    const clickCorner = (corner, press = click, init) => {
+      const {view3d, object} = ctx()
+      const co = new object.location.constructor(corner.map((n) => (n * SIZE) / 2))
+      co.multVecMatrix(object.outputs.matrix.getValue())
+      view3d.project(co)
+      press(co[0] / view3d.size[0], co[1] / view3d.size[1], init)
+    }
+    const mode = (mode) => {
+      ctx().toolmode.leafMeshSelMode = mode
+    }
+    const look = (name) => {
+      r.selections['leaf ' + name] = leafSelected()
+    }
     ctx().toolmode.selectRadius = 120
-    await exec('leafmesh.select_circle()')
-    drag([[0.3, 0.5], [0.5, 0.5], [0.7, 0.5], [0.5, 0.3], [0.5, 0.7]])
-    drag([[0.7, 0.5]], {shiftKey: true})
-    await rightClick()
-    r.selections['leaf circle'] = leafSelected()
-    await stack().undo()
-    r.selections['leaf undone'] = leafSelected()
-    save('leaf.wproj')`.replace('SIZE', String(SIZE))
+    look('start')
+    await record({
+      'circle': async () => {
+        mode(7)
+        await exec('leafmesh.select_circle()')
+        drag([[0.3, 0.5], [0.5, 0.5], [0.7, 0.5], [0.5, 0.3], [0.5, 0.7]])
+        drag([[0.7, 0.5]], {shiftKey: true})
+        await rightClick()
+      },
+      'box, deselecting': async () => {
+        await exec('leafmesh.select_box()')
+        drag([[0.1, 0.1], [0.55, 0.55]], {shiftKey: true})
+      },
+      'vertex': async () => {
+        mode(1)
+        await exec('leafmesh.select_nearest()')
+        clickCorner([1, 1, 1])
+      },
+      'vertex, toggled by the toolmode': () => clickCorner([-1, 1, 1], toolmodeClick, {shiftKey: true}),
+      'box': async () => {
+        mode(6)
+        await exec('leafmesh.select_box()')
+        drag([[0.1, 0.1], [0.6, 0.6]])
+      },
+      'click on nothing': () => toolmodeClick(0.01, 0.01),
+    }, look)
+    look('undone')
+    save('leaf.wproj')`.replaceAll('SIZE', String(SIZE))
 
 const REDO_LEAF_SELECT = `
     _addons.enable('leafmesh')
     await load('leaf.wproj')
     lookFromElsewhere()
     ctx().toolmode.leafMeshSelMode = 1
-    await stack().redo()
-    r.selections['leaf circle, reopened'] = leafSelected()`
+    await redoAll((name) => {
+      r.selections['leaf ' + name] = leafSelected()
+    })`
 
 const STROKE = `
     ctx().scene.switchToolMode('sculptcore')
     _sculptcoreStrokeTester.frameMeshInCamera()
-    const record = (name) => {
+    const recordStroke = (name) => {
       r.meshes[name] = meshSum()
       const {wasmBrush} = stack().headOp ?? {}
       if (wasmBrush) {
@@ -232,21 +465,21 @@ const STROKE = `
       }
     }
 
-    record('start')
+    recordStroke('start')
     for (const cull of [true, false]) {
       ctx().toolmode.sceneCullBackfaces = cull
       const before = ctx().object.data.dumpVertCo().co.map((co) => [...co])
       await _sculptcoreStrokeTester.runStroke({
         points: [[0.48, 0.5], [0.52, 0.5]], radius: 1000, brushSettings: {strength: 1}
       })
-      record(cull ? 'culled' : 'not culled')
+      recordStroke(cull ? 'culled' : 'not culled')
       const {co: after} = ctx().object.data.dumpVertCo()
       r.moved[cull ? 'culled' : 'not culled'] = before.filter((co, i) =>
         co.some((value, axis) => Math.abs(value - after[i][axis]) > 0.0001)
       ).length
       ctx().toolmode.sceneCullBackfaces = !cull
       await stack().rerun(stack().headOp)
-      record(cull ? 'culled, rerun' : 'not culled, rerun')
+      recordStroke(cull ? 'culled, rerun' : 'not culled, rerun')
     }
     await stack().undo()
     await stack().undo()
@@ -274,7 +507,7 @@ const describeRun = canRun ? describe : describe.skip
 /** Runs each session in an app of its own, as after a restart. */
 function runSessions(sessions: string[], sphere: number): EvalResult {
   const dir = fs.mkdtempSync(Path.join(os.tmpdir(), 'gesturereplay-'))
-  const all: EvalResult = {selections: {}, meshes: {}, moved: {}, culls: {}, preview: []}
+  const all = emptyResult()
 
   for (const code of sessions) {
     const args = [
@@ -302,11 +535,9 @@ function runSessions(sessions: string[], sphere: number): EvalResult {
     if (evalResult.error) {
       throw new Error(evalResult.error)
     }
-    Object.assign(all.selections, evalResult.selections)
-    Object.assign(all.meshes, evalResult.meshes)
-    Object.assign(all.moved, evalResult.moved)
-    Object.assign(all.culls, evalResult.culls)
-    all.preview.push(...evalResult.preview)
+    for (const key of Object.keys(all) as (keyof EvalResult)[]) {
+      Object.assign(all[key] as object, evalResult[key])
+    }
   }
   return all
 }
@@ -320,10 +551,11 @@ describeRun('box modeling gestures on a moved, rotated and scaled object', () =>
     r = runSessions([SELECT, REDO_SELECT], 0)
   }, 250000)
 
-  test('the loop cut preview lies on the object', () => {
-    expect(r.preview.length).toBeGreaterThan(0)
-    const half = Math.max(...r.preview.flat().map(Math.abs))
-    for (const point of r.preview) {
+  test.each(['loop cut', 'seam'])('the lines of the %s tool lie on the object', (tool) => {
+    const lines = r.lines[tool]
+    expect(lines.length).toBeGreaterThan(0)
+    const half = Math.max(...lines.flat().map(Math.abs))
+    for (const point of lines) {
       // every point of a cube's surface is on one of its sides
       expect(Math.max(...point.map(Math.abs))).toBeCloseTo(half, 3)
     }
@@ -353,13 +585,68 @@ describeRun('box modeling gestures on a moved, rotated and scaled object', () =>
   })
 })
 
-describeRun('circle selection of a LeafMesh', () => {
-  test('redoes in a reopened project, seen from elsewhere', () => {
-    const {selections} = runSessions([LEAF_SELECT, REDO_LEAF_SELECT], 0)
-    expect(count(selections['leaf circle'])).toBeGreaterThan(0)
-    expect(count(selections['leaf undone'])).toBe(0)
-    expect(selections['leaf circle, reopened']).toEqual(selections['leaf circle'])
+const PICK_GESTURES = [
+  'box',
+  'box, deselecting',
+  'vertex',
+  'edge',
+  'face, toggled',
+  'vertex, by the toolmode',
+  'edge loop, by the toolmode',
+  'poly group',
+  'path',
+  'circle',
+  'seam',
+  'sharp edge',
+  'material',
+]
+
+describeRun('gestures on a mesh whose elements are renumbered when it is saved', () => {
+  let r: EvalResult
+  const state = (name: string) => [...r.selections[name], ...r.marks[name]]
+
+  beforeAll(() => {
+    r = runSessions([PICKS, REDO_PICKS], 0)
   }, 250000)
+
+  test('the save renumbers, and changes nothing else', () => {
+    expect(r.renumbered).toEqual([true, true, true])
+    expect(state('undone')).toEqual(state('start'))
+    expect(state('loaded')).toEqual(state('start'))
+  })
+
+  test.each(PICK_GESTURES)('%s: does something, and redoes in the reopened project, seen from elsewhere', (name) => {
+    const before = ['start', ...PICK_GESTURES][PICK_GESTURES.indexOf(name)]
+    expect(state(name)).not.toEqual(state(before))
+    expect(state(`${name}, reopened`)).toEqual(state(name))
+  })
+})
+
+const LEAF_GESTURES = [
+  'circle',
+  'box, deselecting',
+  'vertex',
+  'vertex, toggled by the toolmode',
+  'box',
+  'click on nothing',
+]
+
+describeRun('gestures on a LeafMesh whose elements are renumbered when it is saved', () => {
+  let selections: EvalResult['selections']
+
+  beforeAll(() => {
+    selections = runSessions([LEAF_SELECT, REDO_LEAF_SELECT], 0).selections
+  }, 250000)
+
+  test.each(LEAF_GESTURES)('%s: does something, and redoes in the reopened project, seen from elsewhere', (name) => {
+    const before = ['start', ...LEAF_GESTURES][LEAF_GESTURES.indexOf(name)]
+    expect(selections[`leaf ${name}`]).not.toEqual(selections[`leaf ${before}`])
+    expect(selections[`leaf ${name}, reopened`]).toEqual(selections[`leaf ${name}`])
+  })
+
+  test('undo takes them all back', () => {
+    expect(selections['leaf undone']).toEqual(selections['leaf start'])
+  })
 })
 
 describeRun('a stroke whose brush shares the backface culling of the toolmode', () => {
