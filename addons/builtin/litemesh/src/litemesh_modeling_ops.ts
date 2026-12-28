@@ -19,9 +19,11 @@
  */
 import {
   EnumProperty,
+  FloatArrayProperty,
   FloatProperty,
   BoolProperty,
   IntProperty,
+  ListProperty,
   Mat4Property,
   PropertySlots,
   ToolMacro,
@@ -37,7 +39,7 @@ import type {View3D} from '../../../../scripts/editors/view3d/view3d'
 import {SelMask, SelToolModes} from '../../../../scripts/core/select_types'
 import {SculptPaintOp} from './sculptcore_ops'
 import {TranslateOp} from '../../../../scripts/editors/view3d/transform/transform_ops'
-import {LiteMesh, IMeshLogSelect} from './litemesh'
+import {LiteMesh, IMeshLogSelect, type PickCone} from './litemesh'
 import {
   AssignMaterialPolyGroupHandler,
   LoopCutHandler,
@@ -242,16 +244,13 @@ export class SelectBoxLiteMeshOp extends LiteMeshSelectOpBase<{
  * Base for the selections that a gesture builds up edit by edit. They share one
  * MeshLog step, held open from the first edit until the gesture ends.
  */
-export abstract class LiteMeshSelectStrokeOpBase<
-  Inputs extends PropertySlots,
-  Edit,
-> extends LiteMeshSelectOpBase<Inputs> {
-  /** What the gesture did, in order. */
-  edits: Edit[] = []
+export abstract class LiteMeshSelectStrokeOpBase<Inputs extends PropertySlots> extends LiteMeshSelectOpBase<Inputs> {
   private _applied = 0
   private _inStep = false
 
-  protected abstract _applyEdit(ctx: ToolContext, mesh: LiteMesh, log: IMeshLogSelect, edit: Edit): void
+  /** How many edits the inputs hold. They are inputs so that a saved op can redo. */
+  protected abstract _editCount(): number
+  protected abstract _applyEdit(mesh: LiteMesh, log: IMeshLogSelect, i: number): void
 
   undoPre(_ctx: ToolContext): void {
     this._applied = 0
@@ -260,7 +259,8 @@ export abstract class LiteMeshSelectStrokeOpBase<
   /** Applies the edits added since the last run. */
   reexec(ctx: ToolContext): void {
     const mesh = this._getMesh(ctx)
-    if (!mesh || this._applied === this.edits.length) {
+    const count = this._editCount()
+    if (!mesh || this._applied === count) {
       return
     }
 
@@ -269,8 +269,8 @@ export abstract class LiteMeshSelectStrokeOpBase<
       log.selectionBeginStep()
       this._inStep = true
     }
-    for (; this._applied < this.edits.length; this._applied++) {
-      this._applyEdit(ctx, mesh, log, this.edits[this._applied])
+    for (; this._applied < count; this._applied++) {
+      this._applyEdit(mesh, log, this._applied)
     }
     this._refreshOverlay(mesh, log)
   }
@@ -296,14 +296,18 @@ export abstract class LiteMeshSelectStrokeOpBase<
   }
 }
 
+/** Numbers per stamp of a circle select: the cone's origin, ray and two radii,
+ * the domains as a mask of `1 << domain`, and the state. */
+const STAMP_SIZE = 10
+
 /**
  * Circle/brush select: a drag with a circular brush selects (or deselects) the
  * elements under it. The C++ side snapshots each element only on first touch.
  */
-export class SelectCircleLiteMeshOp extends LiteMeshSelectStrokeOpBase<
-  {radius: FloatProperty},
-  {pos: Vector2; state: number}
-> {
+export class SelectCircleLiteMeshOp extends LiteMeshSelectStrokeOpBase<{
+  radius: FloatProperty
+  stamps: FloatArrayProperty
+}> {
   static tooldef() {
     return {
       toolpath: 'litemesh.select_circle',
@@ -312,22 +316,40 @@ export class SelectCircleLiteMeshOp extends LiteMeshSelectStrokeOpBase<
       modal   : SelectCircleHandler,
       inputs: {
         radius: new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
+        // The cones are for a radius of one pixel, so that `radius` can still be edited.
+        stamps: new FloatArrayProperty().private(),
       },
     }
   }
 
-  protected _applyEdit(
-    ctx: ToolContext,
-    mesh: LiteMesh,
-    log: IMeshLogSelect,
-    {pos, state}: {pos: Vector2; state: number}
-  ): void {
-    const {view3d, object} = ctx as unknown as PickCtx
-    if (!view3d || !object) {
-      return
+  /** Adds a selection of what `cone` touches, which is the pick cone of a one pixel radius. */
+  addStamp({origin, ray, radius1, radius2}: PickCone, domains: number[], state: number): void {
+    const mask = domains.reduce((bits, domain) => bits | (1 << domain), 0)
+    const {stamps} = this.inputs
+    for (const n of [origin[0], origin[1], origin[2], ray[0], ray[1], ray[2], radius1, radius2, mask, state]) {
+      stamps.push(n)
     }
-    for (const d of this._domains(ctx)) {
-      mesh.selectCircle(view3d, object, pos, this.inputs.radius.getValue(), d, state, log)
+  }
+
+  protected _editCount(): number {
+    return this.inputs.stamps.getValue().length / STAMP_SIZE
+  }
+
+  protected _applyEdit(mesh: LiteMesh, log: IMeshLogSelect, i: number): void {
+    const stamp = this.inputs.stamps.getValue().slice(i * STAMP_SIZE, (i + 1) * STAMP_SIZE)
+    const [ox, oy, oz, rx, ry, rz, radius1, radius2, mask, state] = stamp
+    const radius = this.inputs.radius.getValue()
+    const cone = {
+      origin : new Vector3([ox, oy, oz]),
+      ray    : new Vector3([rx, ry, rz]),
+      radius1: radius1 * radius,
+      radius2: radius2 * radius,
+    }
+
+    for (const domain of [0, 1, 2]) {
+      if (mask & (1 << domain)) {
+        mesh.selectCone(cone, domain, state, log)
+      }
     }
   }
 }
@@ -780,23 +802,47 @@ export class SelectLoopLiteMeshOp extends LiteMeshSelectOpBase<{
  * Select the shortest edge-path from the active vertex to the clicked vertex;
  * the clicked vertex becomes the new active vertex. Click again to extend.
  */
-export class SelectPathLiteMeshOp extends LiteMeshSelectStrokeOpBase<{}, {vert: number; state: number}> {
+export class SelectPathLiteMeshOp extends LiteMeshSelectStrokeOpBase<{
+  start: IntProperty
+  verts: ListProperty<IntProperty>
+  states: ListProperty<IntProperty>
+}> {
   static tooldef() {
     return {
       toolpath: 'litemesh.select_path',
       uiname  : 'Select Shortest Path',
       icon    : Icons.SELECT_PATH,
       modal   : SelectPathHandler,
-      inputs  : {},
+      inputs: {
+        // The active vertex before the first click, or -1. A project does not save it.
+        start : new IntProperty(-1).private(),
+        // The clicked vertices, and whether each click selects or deselects.
+        verts : new ListProperty<IntProperty>(new IntProperty()).private(),
+        states: new ListProperty<IntProperty>(new IntProperty()).private(),
+      },
     }
   }
 
-  protected _applyEdit(
-    _ctx: ToolContext,
-    mesh: LiteMesh,
-    log: IMeshLogSelect,
-    {vert, state}: {vert: number; state: number}
-  ): void {
+  addClick(vert: number, state: number): void {
+    const {start, verts, states} = this.inputs
+    if (verts.length === 0) {
+      start.setValue(this._log().activeVert())
+    }
+    verts.push(vert)
+    states.push(state)
+  }
+
+  protected _editCount(): number {
+    return this.inputs.verts.length
+  }
+
+  protected _applyEdit(mesh: LiteMesh, log: IMeshLogSelect, i: number): void {
+    const vert = this.inputs.verts.getListItem(i) as number
+    const state = this.inputs.states.getListItem(i) as number
+    if (i === 0) {
+      log.setActiveElem(0, this.inputs.start.getValue())
+    }
+
     // From-active path select. With no prior active vertex the C++ side just
     // sets active and selects nothing.
     log.selectShortestPath(mesh.mesh, vert, state)

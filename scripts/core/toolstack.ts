@@ -1,4 +1,4 @@
-import {ToolOp, ToolStack, UndoFlags, reportIfRefused} from '../path.ux/scripts/pathux.js'
+import {ToolMacro, ToolOp, ToolStack, UndoFlags, reportIfRefused} from '../path.ux/scripts/pathux.js'
 import type {
   AnyToolHandler,
   DataAPI,
@@ -51,6 +51,21 @@ function trackLoadedTool(tool: ToolOpAny): void {
   tool.undoPre = (ctx: ToolContext) => {
     notRunSinceLoad.delete(tool)
     return undoPre.call(tool, ctx)
+  }
+}
+
+/** Gives `tool` the inputs that its class has gained since the file it was read from was saved. */
+function addMissingInputs(tool: ToolOpAny): void {
+  // a macro's inputs are what is left over from the tools in it
+  if (tool instanceof ToolMacro) {
+    return
+  }
+
+  const {inputs} = (tool.constructor as IToolOpConstructor)._getFinalToolDef()
+  for (const key in inputs) {
+    if (!(key in tool.inputs)) {
+      tool.inputs[key] = inputs[key].copy()
+    }
   }
 }
 
@@ -130,6 +145,7 @@ export class AppToolStack extends ToolStack<ToolContext> {
     super.loadSTRUCT(reader)
 
     for (const tool of this) {
+      addMissingInputs(tool)
       trackLoadedTool(tool)
     }
   }

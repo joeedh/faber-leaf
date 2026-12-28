@@ -421,6 +421,16 @@ export interface QuadRemeshOptions {
   preRemeshSharpAngle?: number
 }
 
+/** The part of a mesh under a circle in the view, in the space of the object. */
+export interface PickCone {
+  origin: Vector3
+  /** From the near plane to the far one. */
+  ray: Vector3
+  /** The radii at the two planes. */
+  radius1: number
+  radius2: number
+}
+
 /** The box-modeling selection surface of the shared C++ MeshLog (bound methods
  * added to `sculptcore::meshlog::MeshLog`). Declared here because the generated
  * `@sculptcore/api` MeshLog handle type isn't regenerated until `genTS` runs;
@@ -2805,13 +2815,8 @@ export class LiteMesh extends SceneObjectData {
 
   /** Unproject the view cone (near→far through the cursor, in object-local
    * space) for a circle/brush query, exactly as the WebGL BVH brush path does.
-   * Shared by castScreenCircle (picking) and selectCircle (box-modeling). */
-  private _coneParams(
-    view3d: View3D,
-    object: SceneObject,
-    mpos: Vector2,
-    radius: number
-  ): {origin: Vector3; ray: Vector3; radius1: number; radius2: number} {
+   * Both of its radii are proportional to `radius`, which is in pixels. */
+  pickCone(view3d: View3D, object: SceneObject, mpos: Vector2, radius: number): PickCone {
     const obmatrix = object.outputs.matrix.getValue()
     // clip→local = (rendermat∘obmat)^-1 — path.ux multiply applies its ARGUMENT
     // first, so compose as load(rendermat).multiply(obmat) before inverting.
@@ -2866,7 +2871,7 @@ export class LiteMesh extends SceneObjectData {
     mpos: Vector2,
     radius: number
   ): ScreenPickResult {
-    const {origin, ray, radius1, radius2} = this._coneParams(view3d, object, mpos, radius)
+    const {origin, ray, radius1, radius2} = this.pickCone(view3d, object, mpos, radius)
 
     const faces = this._intVecOut()
     const verts = this._intVecOut()
@@ -3011,7 +3016,7 @@ export class LiteMesh extends SceneObjectData {
    * screen distance maps to very different 3D distances along vs across the
    * tilt. The edge-mode click pick and the loop-select seed. */
   pickEdge(view3d: View3D, object: SceneObject, mx: number, my: number): number {
-    // Object-local cursor ray (same construction as _coneParams).
+    // Object-local cursor ray (same construction as pickCone).
     const obmatrix = object.outputs.matrix.getValue()
     // clip→local = (rendermat∘obmat)^-1 — path.ux multiply applies its ARGUMENT
     // first, so compose as load(rendermat).multiply(obmat) before inverting.
@@ -3162,18 +3167,9 @@ export class LiteMesh extends SceneObjectData {
     return Array.from(out.read())
   }
 
-  /** Cone (circle/brush) select through the cursor: pick + select happen in C++
-   * (no index array crosses the binding). The op brackets the step. */
-  selectCircle(
-    view3d: View3D,
-    object: SceneObject,
-    mpos: Vector2,
-    radius: number,
-    domain: number,
-    state: number,
-    log: IMeshLogSelect
-  ): void {
-    const {origin, ray, radius1, radius2} = this._coneParams(view3d, object, mpos, radius)
+  /** Select what a {@link pickCone} touches: pick + select happen in C++ (no
+   * index array crosses the binding). The op brackets the step. */
+  selectCone({origin, ray, radius1, radius2}: PickCone, domain: number, state: number, log: IMeshLogSelect): void {
     log.selectScreenCircle(
       this.mesh,
       this.spatial,

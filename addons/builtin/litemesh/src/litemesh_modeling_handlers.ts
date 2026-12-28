@@ -108,8 +108,14 @@ export class SelectCircleHandler extends OverdrawHandler<SelectCircleLiteMeshOp>
   }
 
   private _stamp(e: PointerEvent): void {
-    const m = this.ctx!.view3d.getLocalMouse(e.x, e.y)
-    this.op.edits.push({pos: new Vector2(m), state: e.shiftKey ? 0 : 1})
+    const {view3d, object} = this.ctx!
+    const mesh = this.op._getMesh(this.ctx!)
+    if (!object || !mesh) {
+      return
+    }
+
+    const cone = mesh.pickCone(view3d, object, new Vector2(view3d.getLocalMouse(e.x, e.y)), 1)
+    this.op.addStamp(cone, this.op._domains(this.ctx!), e.shiftKey ? 0 : 1)
     this.apply()
   }
 
@@ -208,7 +214,7 @@ export class SelectPathHandler extends View3DHandler<SelectPathLiteMeshOp> {
       return
     }
 
-    this.op.edits.push({vert, state: e.shiftKey ? 0 : 1})
+    this.op.addClick(vert, e.shiftKey ? 0 : 1)
     this.apply()
   }
 }

@@ -15,7 +15,16 @@
 
 import type {FindNearestRet, SceneObject, ToolContext, View3D, ViewContext} from '@framework/api'
 import {ElementDomain, Icons, InvalidationKind, SelMask, SelToolModes} from '@framework/api'
-import {BoolProperty, EnumProperty, FloatProperty, PropertySlots, ToolHandler, ToolOp, Vector2} from '@framework/pathux'
+import {
+  BoolProperty,
+  EnumProperty,
+  FloatArrayProperty,
+  FloatProperty,
+  PropertySlots,
+  ToolHandler,
+  ToolOp,
+  Vector2,
+} from '@framework/pathux'
 import type {GestureStart, ToolOpAny} from '@framework/pathux'
 
 import {Domain} from './attrs.js'
@@ -328,11 +337,11 @@ class SelectCircleHandler extends SelectHandler<SelectCircleLeafMeshOp> {
     const mpos = new Vector2([m[0], m[1]])
     const hit = data.castScreenCircle(ctx, view3d, object, mask, mpos, this.inputs.radius.getValue())
 
-    const action: SelectAction = e.shiftKey ? 'sub' : 'add'
+    const action = e.shiftKey ? 'sub' : 'add'
     const elems = (hit.elements as LeafMeshPickElem[]).filter((elem) => this._touch(elem, action))
 
     if (elems.length > 0) {
-      this.op.stamps.push({elems, action})
+      this.op.addStamp(elems, action)
       this.apply()
     }
   }
@@ -395,12 +404,14 @@ class SelectCircleHandler extends SelectHandler<SelectCircleLeafMeshOp> {
 }
 
 /**
- * Circle/brush select. The drag records a stamp for every change it makes, and
- * `exec` replays them all, so one drag is one undo step.
+ * Circle/brush select. The drag records every change it makes, and `exec` replays
+ * them all, so one drag is one undo step.
  */
-export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{radius: FloatProperty}> {
-  /** What the drag selected and deselected, in order. */
-  stamps: {elems: LeafMeshPickElem[]; action: SelectAction}[] = []
+export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{
+  radius: FloatProperty
+  changes: FloatArrayProperty
+}> {
+  /** How much of `changes` has been applied. */
   private _applied = 0
 
   static tooldef() {
@@ -410,8 +421,19 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{radius: FloatP
       icon    : Icons.CIRCLE_SEL,
       modal   : SelectCircleHandler,
       inputs: {
-        radius: new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
+        radius : new FloatProperty(25, {range: [1, 500], base: 'none', display: 'none'}).saveLastValue(),
+        // For each change in order: its element's domain and index, and 1 to select or 0 to deselect.
+        changes: new FloatArrayProperty().private(),
       },
+    }
+  }
+
+  addStamp(elems: readonly LeafMeshPickElem[], action: 'add' | 'sub'): void {
+    const {changes} = this.inputs
+    for (const {type, index} of elems) {
+      changes.push(PICK_DOMAIN[type])
+      changes.push(index)
+      changes.push(action === 'add' ? 1 : 0)
     }
   }
 
@@ -420,16 +442,17 @@ export class SelectCircleLeafMeshOp extends LeafMeshSelectOpBase<{radius: FloatP
     this._applied = 0
   }
 
-  /** Applies only the stamps added since the last run. */
+  /** Applies only the changes added since the last run. */
   reexec(ctx: ToolContext): void {
     const data = this._getData(ctx)
     if (data === undefined) {
       return
     }
 
-    for (; this._applied < this.stamps.length; this._applied++) {
-      const {elems, action} = this.stamps[this._applied]
-      applyPicks(data, elems, action)
+    const changes = this.inputs.changes.getValue()
+    for (; this._applied < changes.length; this._applied += 3) {
+      const [domain, index, select] = changes.slice(this._applied, this._applied + 3)
+      applySelection(data.mesh, domain, [index], select ? 'add' : 'sub')
     }
     this._refresh(data)
   }
