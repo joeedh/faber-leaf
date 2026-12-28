@@ -23,6 +23,8 @@ interface EvalResult {
   selections: Record<string, Selection>
   /** Sum of the squared vertex positions. */
   meshes: Record<string, number>
+  /** How many vertices a stroke moved. */
+  moved: Record<string, number>
   /** Whether the engine's brush culled backfaces, by stroke. */
   culls: Record<string, boolean>
   /** The ends of the preview's lines, in the space of the object. */
@@ -32,7 +34,7 @@ interface EvalResult {
 /** An app session: helpers, then `steps`, which fill in the result. */
 function session(dir: string, steps: string): string {
   return `(async () => {
-  const r = {selections: {}, meshes: {}, culls: {}, preview: []}
+  const r = {selections: {}, meshes: {}, moved: {}, culls: {}, preview: []}
   globalThis.__evalTestResult = r
 
   try {
@@ -233,10 +235,15 @@ const STROKE = `
     record('start')
     for (const cull of [true, false]) {
       ctx().toolmode.sceneCullBackfaces = cull
+      const before = ctx().object.data.dumpVertCo().co.map((co) => [...co])
       await _sculptcoreStrokeTester.runStroke({
-        points: [[0.48, 0.5], [0.52, 0.5]], radius: 200, brushSettings: {strength: 1}
+        points: [[0.48, 0.5], [0.52, 0.5]], radius: 1000, brushSettings: {strength: 1}
       })
       record(cull ? 'culled' : 'not culled')
+      const {co: after} = ctx().object.data.dumpVertCo()
+      r.moved[cull ? 'culled' : 'not culled'] = before.filter((co, i) =>
+        co.some((value, axis) => Math.abs(value - after[i][axis]) > 0.0001)
+      ).length
       ctx().toolmode.sceneCullBackfaces = !cull
       await stack().rerun(stack().headOp)
       record(cull ? 'culled, rerun' : 'not culled, rerun')
@@ -267,7 +274,7 @@ const describeRun = canRun ? describe : describe.skip
 /** Runs each session in an app of its own, as after a restart. */
 function runSessions(sessions: string[], sphere: number): EvalResult {
   const dir = fs.mkdtempSync(Path.join(os.tmpdir(), 'gesturereplay-'))
-  const all: EvalResult = {selections: {}, meshes: {}, culls: {}, preview: []}
+  const all: EvalResult = {selections: {}, meshes: {}, moved: {}, culls: {}, preview: []}
 
   for (const code of sessions) {
     const args = [
@@ -297,6 +304,7 @@ function runSessions(sessions: string[], sphere: number): EvalResult {
     }
     Object.assign(all.selections, evalResult.selections)
     Object.assign(all.meshes, evalResult.meshes)
+    Object.assign(all.moved, evalResult.moved)
     Object.assign(all.culls, evalResult.culls)
     all.preview.push(...evalResult.preview)
   }
@@ -361,16 +369,18 @@ describeRun('a stroke whose brush shares the backface culling of the toolmode', 
     r = runSessions([STROKE, REDO_STROKE], 1)
   }, 250000)
 
-  // The mesh is no sign of culling: the engine ignores the setting for strokes on a mesh.
   test('culls as the toolmode says', () => {
     expect(r.culls.culled).toBe(true)
     expect(r.culls['not culled']).toBe(false)
-    expect(Math.abs(r.meshes.culled - r.meshes.start)).toBeGreaterThan(0.01)
+    // the brush covers the whole sphere, and only half of it faces the view
+    expect(r.moved.culled).toBeGreaterThan(0)
+    expect(r.moved.culled).toBeLessThan(r.moved['not culled'] * 0.6)
   })
 
   test.each(['rerun', 'reopened'])('%s after the setting changed, it keeps the setting it was made with', (how) => {
     expect(r.culls[`culled, ${how}`]).toBe(true)
     expect(r.culls[`not culled, ${how}`]).toBe(false)
+    expect(r.meshes[`culled, ${how}`]).toBeCloseTo(r.meshes.culled, 3)
     expect(r.meshes[`not culled, ${how}`]).toBeCloseTo(r.meshes['not culled'], 3)
   })
 })
