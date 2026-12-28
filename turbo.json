@@ -18,8 +18,14 @@
         "^test"
       ]
     },
+    "@faber-leaf/tests#test": {
+      "cache": false,
+      "dependsOn": [
+        "^test"
+      ]
+    },
     "@faber-leaf/tests-integration#test": {
-      "cache": true,
+      "cache": false,
       "dependsOn": [
         "^test",
         "@faber-leaf/tests#test",
