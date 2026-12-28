@@ -17,6 +17,16 @@
       "dependsOn": [
         "^test"
       ]
+    },
+    "@faber-leaf/tests-integration#test": {
+      "cache": true,
+      "dependsOn": [
+        "^test",
+        "@faber-leaf/tests#test",
+        "mathl#test",
+        "nstructjs#test",
+        "path.ux#test"
+      ]
     }
   }
 }
