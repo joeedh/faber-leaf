@@ -11,8 +11,8 @@
 import type {FindNearestRet as FindNearestRetType, ScreenPickResult, SceneObject, View3D} from '@framework/api'
 import {FindNearestRet, Matrix4, SelMask, Vector2, Vector3, Vector4} from '@framework/api'
 
-import type {LeafMeshPickElem, PickCandidate, PickDomainName, Projector} from './pick_geom.js'
-import {nearestByDomain, PICK_RADIUS, pickScreenCircle, pickScreenRect, rayCastMesh} from './pick_geom.js'
+import type {LeafMeshPickElem, PickCandidate, PickDomainName, PickView, Projector} from './pick_geom.js'
+import {PICK_RADIUS, pickNearest, pickScreenCircle, pickScreenRect, rayCastMesh} from './pick_geom.js'
 import type {LeafMesh} from './topo.js'
 import type {TriangulationCache} from './triangulate.js'
 
@@ -79,19 +79,25 @@ function localProjector(view3d: View3D, object: SceneObject): Projector {
   return pixelProjector(pixelsFromLocal(view3d, object))
 }
 
-/** The near→far segment through `mpos`, in object-local space. */
-function localRay(view3d: View3D, object: SceneObject, mpos: Vector2): {origin: Vector3; dir: Vector3} {
-  const imat = clipFromLocal(view3d, object)
+/** Both directions of a matrix from {@link pixelsFromLocal}. */
+export function pickView(mat: Matrix4): PickView {
+  const imat = new Matrix4(mat)
   imat.invert()
 
-  const near = new Vector4([mpos[0], mpos[1], -CLIP_D, 1.0])
-  view3d.unproject(near, imat)
-  const origin = new Vector3(near)
+  const unproject = (x: number, y: number, depth: number) => {
+    const tmp = new Vector4().loadXYZW(x, y, depth, 1)
+    tmp.multVecMatrix(imat)
+    return new Vector3([tmp[0] / tmp[3], tmp[1] / tmp[3], tmp[2] / tmp[3]])
+  }
 
-  const far = new Vector4([mpos[0], mpos[1], CLIP_D, 1.0])
-  view3d.unproject(far, imat)
-
-  return {origin, dir: new Vector3(far).sub(origin)}
+  return {
+    project: pixelProjector(mat),
+    unproject,
+    ray(x, y) {
+      const origin = unproject(x, y, -CLIP_D)
+      return {origin, dir: unproject(x, y, CLIP_D).sub(origin)}
+    },
+  }
 }
 
 /**
@@ -148,7 +154,7 @@ export function castViewRay(
     return undefined
   }
 
-  const {origin, dir} = localRay(view3d, object, mpos)
+  const {origin, dir} = pickView(pixelsFromLocal(view3d, object)).ray(mpos[0], mpos[1])
   const hit = rayCastMesh(target.mesh, target.triCache, origin, dir)
   if (hit === undefined) {
     return undefined
@@ -173,9 +179,8 @@ export function castViewRay(
 }
 
 /**
- * Nearest element per requested domain, plus the object itself when the mask
- * asks for objects. Screen distances come from the same circle query
- * `castScreenCircle` answers, so click-select and brush-select agree.
+ * What {@link pickNearest} picks in each requested domain, plus the object itself
+ * when the mask asks for objects.
  */
 export function findNearest(
   target: PickTarget,
@@ -189,23 +194,17 @@ export function findNearest(
     return undefined
   }
 
-  const cands = pickScreenCircle(
-    target.mesh,
-    localProjector(view3d, object),
-    wantedDomains(selectMask),
-    mpos[0],
-    mpos[1],
-    limit
-  )
-  if (cands.length === 0) {
-    return undefined
-  }
-
+  const view = pickView(pixelsFromLocal(view3d, object))
   const obmatrix = object.outputs.matrix.getValue()
   const rets: FindNearestRetType[] = []
 
   if (selectMask & SelMask.GEOM) {
-    for (const cand of nearestByDomain(cands).values()) {
+    for (const domain of wantedDomains(selectMask)) {
+      const cand = pickNearest(target.mesh, target.triCache, view, domain, mpos[0], mpos[1], limit)
+      if (cand === undefined) {
+        continue
+      }
+
       const ret = new FindNearestRet<LeafMeshPickElem>()
       ret.object = object
       ret._mesh = target.lib_id
@@ -218,7 +217,12 @@ export function findNearest(
     }
   }
 
-  if (selectMask & target._ownSelectMask()) {
+  // the object is as near as its nearest element, which can be a hidden one
+  const [nearest] =
+    selectMask & target._ownSelectMask()
+      ? pickScreenCircle(target.mesh, view.project, wantedDomains(selectMask), mpos[0], mpos[1], limit)
+      : []
+  if (nearest !== undefined) {
     const ret = new FindNearestRet<SceneObject>()
     ret.object = object
     ret._mesh = target.lib_id
@@ -226,7 +230,7 @@ export function findNearest(
     ret.p3d.zero().multVecMatrix(obmatrix)
     ret.p2d.load(ret.p3d)
     view3d.project(ret.p2d)
-    ret.dis = cands[0].dis
+    ret.dis = nearest.dis
     rets.push(ret)
   }
 

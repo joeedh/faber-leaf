@@ -5,14 +5,13 @@
  */
 
 import {
-  DEPTH_TIEBREAK_PX,
   elementPoint,
-  nearestByDomain,
+  pickNearest,
   pickScreenCircle,
   pickScreenRect,
   rayCastMesh,
 } from '../../../addons/builtin/leafmesh/src/pick_geom'
-import type {PickCandidate, Projector} from '../../../addons/builtin/leafmesh/src/pick_geom'
+import type {PickDomainName, PickView, Projector} from '../../../addons/builtin/leafmesh/src/pick_geom'
 import {makeCube, makePlane} from '../../../addons/builtin/leafmesh/src/primitives'
 import {LeafMesh} from '../../../addons/builtin/leafmesh/src/topo'
 import {TriangulationCache} from '../../../addons/builtin/leafmesh/src/triangulate'
@@ -221,47 +220,99 @@ describe('pickScreenRect', () => {
   })
 })
 
-describe('nearestByDomain', () => {
-  const cand = (type: PickCandidate['type'], index: number, dis: number, depth: number): PickCandidate => ({
-    type,
-    index,
-    dis,
-    depth,
-    co: [0, 0, 0],
+describe('pickNearest', () => {
+  /** The camera of `project`, whose near plane is at z = 9. */
+  const view: PickView = {
+    project,
+    unproject: (x, y, depth) => [(x - 250) / 100, -(y - 250) / 100, -depth],
+    ray      : (x, y) => ({origin: [(x - 250) / 100, -(y - 250) / 100, 9], dir: [0, 0, -20]}),
+  }
+  const pick = (mesh: LeafMesh, domain: PickDomainName, x: number, y: number, radius = 25) =>
+    pickNearest(mesh, new TriangulationCache(), view, domain, x, y, radius)
+
+  /** A square of side 2 at z = 1, over a vertex at the origin and an edge that sticks out on the right. */
+  function covered() {
+    const mesh = new LeafMesh()
+    const [a, b, c, d] = [
+      mesh.makeVert([-1, -1, 1]),
+      mesh.makeVert([1, -1, 1]),
+      mesh.makeVert([1, 1, 1]),
+      mesh.makeVert([-1, 1, 1]),
+    ]
+    mesh.makeFace([[a, b, c, d]])
+    const vert = mesh.makeVert([0, 0, 0])
+    const edge = mesh.makeEdge(vert, mesh.makeVert([3, 0, 0]))
+    return {mesh, corner: c, vert, edge}
+  }
+
+  test('a face is picked anywhere on it, whatever the radius', () => {
+    const mesh = new LeafMesh()
+    makeCube(mesh, 2)
+    const hit = pick(mesh, 'face', 340, 160, 0)
+
+    expect(hit?.co[0]).toBeCloseTo(0.9, 6)
+    expect(hit?.co[2]).toBeCloseTo(1, 6)
+    expect(hit?.dis).toBe(0)
+    expect(pick(mesh, 'face', 355, 250)).toBeUndefined()
   })
 
-  test('one winner per domain', () => {
-    const best = nearestByDomain([cand('vert', 1, 5, 0), cand('edge', 2, 7, 0), cand('face', 3, 9, 0)])
-
-    expect(best.get('vert')!.index).toBe(1)
-    expect(best.get('edge')!.index).toBe(2)
-    expect(best.get('face')!.index).toBe(3)
+  test('the hole of a face is not the face', () => {
+    expect(pick(holedQuad(), 'face', 250, 250)).toBeUndefined()
+    expect(pick(holedQuad(), 'face', 400, 250)).toBeDefined()
   })
 
-  test('inside the tiebreak band the nearer candidate wins', () => {
-    // The back vertex is 1 px closer to the cursor but far behind the front one.
-    const best = nearestByDomain([cand('vert', 1, 4, 9), cand('vert', 2, 5, 1)])
+  test('the nearest vertex inside the radius wins', () => {
+    const mesh = new LeafMesh()
+    const near = mesh.makeVert([0.1, 0, 0])
+    mesh.makeVert([-0.2, 0, 5])
 
-    expect(best.get('vert')!.index).toBe(2)
+    expect(pick(mesh, 'vert', 250, 250)?.index).toBe(near)
+    expect(pick(mesh, 'vert', 250, 250, 5)).toBeUndefined()
   })
 
-  test('outside the band the closer-to-cursor candidate wins regardless of depth', () => {
-    const far = DEPTH_TIEBREAK_PX + 5
-    const best = nearestByDomain([cand('vert', 1, 1, 9), cand('vert', 2, 1 + far, 0)])
+  test('a vertex behind a face is not picked, and one on it is', () => {
+    const {mesh, corner} = covered()
 
-    expect(best.get('vert')!.index).toBe(1)
+    expect(pick(mesh, 'vert', 250, 250)).toBeUndefined()
+    expect(pick(mesh, 'vert', 345, 155)?.index).toBe(corner)
   })
 
-  test('the answer does not depend on arrival order', () => {
-    const cands = [cand('vert', 1, 4, 9), cand('vert', 2, 5, 1), cand('vert', 3, 30, 0)]
-    const forward = nearestByDomain(cands)
-    const backward = nearestByDomain([...cands].reverse())
+  test('a visible vertex wins over a nearer hidden one', () => {
+    const {mesh, corner} = covered()
+    mesh.makeVert([0.95, 0.95, 0])
 
-    expect(forward.get('vert')!.index).toBe(backward.get('vert')!.index)
-    expect(forward.get('vert')!.index).toBe(2)
+    expect(pick(mesh, 'vert', 345, 155)?.index).toBe(corner)
   })
 
-  test('no candidates means no winners', () => {
-    expect(nearestByDomain([]).size).toBe(0)
+  test('an edge is picked over its whole length, at the point next to the pointer', () => {
+    const mesh = new LeafMesh()
+    const edge = mesh.makeEdge(mesh.makeVert([-2, 0, 0]), mesh.makeVert([2, 0, 4]))
+    const hit = pick(mesh, 'edge', 430, 260)
+
+    expect(hit?.index).toBe(edge)
+    expect(hit?.dis).toBeCloseTo(10, 6)
+    expect(hit?.co).toEqual([1.8, 0, 3.8].map((n) => expect.closeTo(n, 6)))
+    expect(pick(mesh, 'edge', 480, 250)).toBeUndefined()
+  })
+
+  test('an edge that goes on behind a face is picked only beside the face', () => {
+    const {mesh, edge} = covered()
+
+    expect(pick(mesh, 'edge', 250, 250)).toBeUndefined()
+    expect(pick(mesh, 'edge', 450, 250)?.index).toBe(edge)
+  })
+
+  test('an edge that passes the eye is picked by what is in front of it', () => {
+    const mesh = new LeafMesh()
+    const edge = mesh.makeEdge(mesh.makeVert([0, 0, 0]), mesh.makeVert([4, 0, 20]))
+
+    expect(pick(mesh, 'edge', 400, 250)?.index).toBe(edge)
+    expect(pick(mesh, 'edge', 550, 250)).toBeUndefined()
+  })
+
+  test('an empty mesh has nothing to pick', () => {
+    for (const domain of ['vert', 'edge', 'face'] as const) {
+      expect(pick(new LeafMesh(), domain, 250, 250)).toBeUndefined()
+    }
   })
 })

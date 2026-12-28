@@ -31,9 +31,9 @@ import type {GestureStart, ToolOpAny} from '@framework/pathux'
 import {Domain} from './attrs.js'
 import {ELEM_NONE} from './elem_array.js'
 import {LeafMeshData} from './leafmesh.js'
-import {pixelProjector, pixelsFromLocal, wantedDomains} from './pick.js'
+import {pickView, pixelProjector, pixelsFromLocal, wantedDomains} from './pick.js'
 import type {LeafMeshPickElem} from './pick_geom.js'
-import {nearestByDomain, PICK_RADIUS, pickScreenCircle, pickScreenRect} from './pick_geom.js'
+import {PICK_RADIUS, pickNearest, pickScreenCircle, pickScreenRect} from './pick_geom.js'
 import type {SelectAction, SelectDomain, SelectionSnapshot, SimilarCriterion} from './select_geom.js'
 import {
   applySelection,
@@ -525,8 +525,8 @@ export class SelectNearestLeafMeshOp extends LeafMeshPickOpBase<{
       return
     }
 
-    const hits = pickScreenCircle(data.mesh, pixelProjector(view), wantedDomains(domains), x, y, PICK_RADIUS)
-    const [elem] = nearestByDomain(hits).values()
+    const [domain] = wantedDomains(domains)
+    const elem = pickNearest(data.mesh, data.triCache, pickView(view), domain, x, y, PICK_RADIUS)
 
     if (elem === undefined) {
       // Clicking empty space clears, which is what every modeler does.

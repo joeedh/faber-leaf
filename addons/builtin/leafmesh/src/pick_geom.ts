@@ -10,7 +10,7 @@
  */
 
 import {ELEM_NONE, LeafMesh} from './topo.js'
-import type {TriangulationCache} from './triangulate.js'
+import type {Tri, TriangulationCache} from './triangulate.js'
 
 /** The three pickable domains, tagged the way `ScreenPickResult` consumers narrow. */
 export type PickDomainName = 'vert' | 'edge' | 'face'
@@ -44,7 +44,7 @@ export interface PickCandidate extends LeafMeshPickElem {
   /** Screen-space pixels from the query point (for a rect, from its centre). */
   dis: number
   depth: number
-  /** The object-local representative point that was projected. */
+  /** The object-local point of the element that `dis` was measured to. */
   co: [number, number, number]
 }
 
@@ -54,6 +54,15 @@ export interface PickCandidate extends LeafMeshPickElem {
  * not satisfy it, and every caller here is passing exactly three components.
  */
 export type Point3 = Readonly<{0: number; 1: number; 2: number}>
+
+/** How the view shows the object, in both directions. */
+export interface PickView {
+  project: Projector
+  /** Screen → object-local point, the inverse of `project`. */
+  unproject(x: number, y: number, depth: number): Point3
+  /** The ray from the near plane through a pixel, in object-local space. */
+  ray(x: number, y: number): {origin: Point3; dir: Point3}
+}
 
 /** A surface hit from {@link rayCastMesh}. */
 export interface RayHit {
@@ -70,16 +79,60 @@ const RAY_EPS = 1e-9
 /** How many pixels the pointer can miss an element by, when it picks one. */
 export const PICK_RADIUS = 25
 
-/**
- * Screen-distance slack, in pixels, inside which a nearer candidate wins over a
- * marginally closer-to-the-cursor one. Without it a cube's back-face vertex
- * routinely out-picks the front one it sits behind.
- */
-export const DEPTH_TIEBREAK_PX = 6
+/** How much nearer a surface must be to hide a point, as a fraction of the distance to the point. */
+const HIDDEN_SLACK = 1e-4
+
+/** Halvings to find where an edge passes the eye. */
+const CLIP_STEPS = 24
+
+/** Möller–Trumbore: where along `dir` the ray meets the triangle, or undefined for a miss. */
+function rayTriangle(co: LeafMesh['v']['co'], tri: Tri, origin: Point3, dir: Point3): number | undefined {
+  const a = tri.v[0] * 3
+  const b = tri.v[1] * 3
+  const c = tri.v[2] * 3
+
+  const e1x = co[b] - co[a]
+  const e1y = co[b + 1] - co[a + 1]
+  const e1z = co[b + 2] - co[a + 2]
+  const e2x = co[c] - co[a]
+  const e2y = co[c + 1] - co[a + 1]
+  const e2z = co[c + 2] - co[a + 2]
+
+  const px = dir[1] * e2z - dir[2] * e2y
+  const py = dir[2] * e2x - dir[0] * e2z
+  const pz = dir[0] * e2y - dir[1] * e2x
+
+  const det = e1x * px + e1y * py + e1z * pz
+  if (det > -RAY_EPS && det < RAY_EPS) {
+    return undefined
+  }
+
+  const inv = 1.0 / det
+  const tx = origin[0] - co[a]
+  const ty = origin[1] - co[a + 1]
+  const tz = origin[2] - co[a + 2]
+
+  const u = (tx * px + ty * py + tz * pz) * inv
+  if (u < 0 || u > 1) {
+    return undefined
+  }
+
+  const qx = ty * e1z - tz * e1y
+  const qy = tz * e1x - tx * e1z
+  const qz = tx * e1y - ty * e1x
+
+  const v = (dir[0] * qx + dir[1] * qy + dir[2] * qz) * inv
+  if (v < 0 || u + v > 1) {
+    return undefined
+  }
+
+  const t = (e2x * qx + e2y * qy + e2z * qz) * inv
+  return t > RAY_EPS ? t : undefined
+}
 
 /**
- * Möller–Trumbore against every triangle of every live face, nearest hit in
- * front of `origin` wins. Both `origin` and `dir` are object-local.
+ * Every triangle of every live face, nearest hit in front of `origin` wins.
+ * Both `origin` and `dir` are object-local.
  */
 export function rayCastMesh(
   mesh: LeafMesh,
@@ -92,47 +145,8 @@ export function rayCastMesh(
 
   for (const f of mesh.f) {
     for (const tri of cache.get(mesh, f)) {
-      const a = tri.v[0] * 3
-      const b = tri.v[1] * 3
-      const c = tri.v[2] * 3
-
-      const e1x = co[b] - co[a]
-      const e1y = co[b + 1] - co[a + 1]
-      const e1z = co[b + 2] - co[a + 2]
-      const e2x = co[c] - co[a]
-      const e2y = co[c + 1] - co[a + 1]
-      const e2z = co[c + 2] - co[a + 2]
-
-      const px = dir[1] * e2z - dir[2] * e2y
-      const py = dir[2] * e2x - dir[0] * e2z
-      const pz = dir[0] * e2y - dir[1] * e2x
-
-      const det = e1x * px + e1y * py + e1z * pz
-      if (det > -RAY_EPS && det < RAY_EPS) {
-        continue
-      }
-
-      const inv = 1.0 / det
-      const tx = origin[0] - co[a]
-      const ty = origin[1] - co[a + 1]
-      const tz = origin[2] - co[a + 2]
-
-      const u = (tx * px + ty * py + tz * pz) * inv
-      if (u < 0 || u > 1) {
-        continue
-      }
-
-      const qx = ty * e1z - tz * e1y
-      const qy = tz * e1x - tx * e1z
-      const qz = tx * e1y - ty * e1x
-
-      const v = (dir[0] * qx + dir[1] * qy + dir[2] * qz) * inv
-      if (v < 0 || u + v > 1) {
-        continue
-      }
-
-      const t = (e2x * qx + e2y * qy + e2z * qz) * inv
-      if (t <= RAY_EPS || (best !== undefined && t >= best.t)) {
+      const t = rayTriangle(co, tri, origin, dir)
+      if (t === undefined || (best !== undefined && t >= best.t)) {
         continue
       }
 
@@ -148,8 +162,8 @@ export function rayCastMesh(
 }
 
 /**
- * The object-local point that stands in for an element when picking: the vertex
- * itself, an edge's midpoint, a face's outer-ring centroid. `false` means the
+ * The object-local point that stands in for an element in the area queries: the
+ * vertex itself, an edge's midpoint, a face's outer-ring centroid. `false` means the
  * element carries no usable geometry (an empty face, a half-built edge).
  */
 export function elementPoint(
@@ -292,37 +306,160 @@ export function pickScreenRect(
   return out
 }
 
-/**
- * The winning candidate per domain: nearest to the cursor, except that anything
- * within {@link DEPTH_TIEBREAK_PX} of the leader may take it by being nearer the
- * camera. LeafMesh does no occlusion test, so this is what stops the far side of
- * a closed mesh from out-picking the side facing the viewer.
- */
-export function nearestByDomain(
-  cands: readonly PickCandidate[],
-  band = DEPTH_TIEBREAK_PX
-): Map<PickDomainName, PickCandidate> {
-  // Two passes so the answer cannot depend on arrival order: the band is
-  // measured against the true leader, never against a running pick that has
-  // already drifted away from it.
-  const leader = new Map<PickDomainName, number>()
-  for (const cand of cands) {
-    const cur = leader.get(cand.type)
-    if (cur === undefined || cand.dis < cur) {
-      leader.set(cand.type, cand.dis)
-    }
+/** Both ends of an edge on the screen, cut off where the edge passes the eye. */
+function projectEdge(mesh: LeafMesh, project: Projector, e: number): [ProjectedPoint, ProjectedPoint] | undefined {
+  const v1 = mesh.e.v1[e]
+  const v2 = mesh.e.v2[e]
+  if (v1 === ELEM_NONE || v2 === ELEM_NONE) {
+    return undefined
   }
 
-  const best = new Map<PickDomainName, PickCandidate>()
-  for (const cand of cands) {
-    if (cand.dis > leader.get(cand.type)! + band) {
+  const co = mesh.v.co
+  const at = (s: number) => {
+    const mix = (axis: number) => co[v1 * 3 + axis] * (1 - s) + co[v2 * 3 + axis] * s
+    return project(mix(0), mix(1), mix(2))
+  }
+
+  const p1 = at(0)
+  const p2 = at(1)
+  if (p1 !== undefined && p2 !== undefined) {
+    return [p1, p2]
+  }
+  let end = p1 ?? p2
+  if (end === undefined) {
+    return undefined
+  }
+
+  const front = end
+  let seen = p1 === undefined ? 1 : 0
+  let unseen = 1 - seen
+  for (let i = 0; i < CLIP_STEPS; i++) {
+    const mid = (seen + unseen) * 0.5
+    const p = at(mid)
+    if (p === undefined) {
+      unseen = mid
+    } else {
+      seen = mid
+      end = p
+    }
+  }
+  return [front, end]
+}
+
+/** Every edge that passes within `radius` pixels of (`mx`, `my`), nearest first. */
+function edgesNear(mesh: LeafMesh, view: PickView, mx: number, my: number, radius: number): PickCandidate[] {
+  const out: PickCandidate[] = []
+
+  for (const index of mesh.e) {
+    const ends = projectEdge(mesh, view.project, index)
+    if (ends === undefined) {
       continue
     }
-    const cur = best.get(cand.type)
-    if (cur === undefined || cand.depth < cur.depth || (cand.depth === cur.depth && cand.dis < cur.dis)) {
-      best.set(cand.type, cand)
+
+    const [a, b] = ends
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const len2 = dx * dx + dy * dy
+    const s = len2 > 0 ? Math.min(Math.max(((mx - a.x) * dx + (my - a.y) * dy) / len2, 0), 1) : 0
+    const x = a.x + dx * s
+    const y = a.y + dy * s
+    const dis = Math.hypot(x - mx, y - my)
+
+    if (dis <= radius) {
+      // depth is linear on the screen, so it interpolates along the projected edge
+      const depth = a.depth + (b.depth - a.depth) * s
+      const co = view.unproject(x, y, depth)
+      out.push({type: 'edge', index, dis, depth, co: [co[0], co[1], co[2]]})
     }
   }
 
-  return best
+  out.sort((a, b) => a.dis - b.dis)
+  return out
+}
+
+/** The triangles that can cover a point within `radius` pixels of (`mx`, `my`). */
+function trianglesNear(
+  mesh: LeafMesh,
+  cache: TriangulationCache,
+  project: Projector,
+  mx: number,
+  my: number,
+  radius: number
+): Tri[] {
+  const co = mesh.v.co
+  // which sides of the circle's bounds each vertex is outside of, or 0 for one behind the eye
+  const outside = new Uint8Array(co.length / 3)
+  for (const v of mesh.v) {
+    const p = project(co[v * 3], co[v * 3 + 1], co[v * 3 + 2])
+    if (p !== undefined) {
+      outside[v] =
+        (p.x < mx - radius ? 1 : 0) |
+        (p.x > mx + radius ? 2 : 0) |
+        (p.y < my - radius ? 4 : 0) |
+        (p.y > my + radius ? 8 : 0)
+    }
+  }
+
+  const out: Tri[] = []
+  for (const f of mesh.f) {
+    for (const tri of cache.get(mesh, f)) {
+      if ((outside[tri.v[0]] & outside[tri.v[1]] & outside[tri.v[2]]) === 0) {
+        out.push(tri)
+      }
+    }
+  }
+  return out
+}
+
+/** Whether one of `tris` is in front of the candidate. Its own triangles do not count. */
+function isHidden(mesh: LeafMesh, view: PickView, cand: PickCandidate, tris: readonly Tri[]): boolean {
+  const p = view.project(cand.co[0], cand.co[1], cand.co[2])
+  if (p === undefined) {
+    return true
+  }
+
+  const {origin} = view.ray(p.x, p.y)
+  const dir: Point3 = [cand.co[0] - origin[0], cand.co[1] - origin[1], cand.co[2] - origin[2]]
+  const own = cand.type === 'edge' ? [mesh.e.v1[cand.index], mesh.e.v2[cand.index]] : [cand.index]
+
+  return tris.some((tri) => {
+    if (own.every((v) => tri.v.includes(v))) {
+      return false
+    }
+    const t = rayTriangle(mesh.v.co, tri, origin, dir)
+    return t !== undefined && t < 1 - HIDDEN_SLACK
+  })
+}
+
+/**
+ * What a click at (`mx`, `my`) picks: the face under the pointer, or the visible
+ * vertex or edge that is nearest to it, within `radius` pixels. An edge counts
+ * over its whole length.
+ */
+export function pickNearest(
+  mesh: LeafMesh,
+  cache: TriangulationCache,
+  view: PickView,
+  domain: PickDomainName,
+  mx: number,
+  my: number,
+  radius: number
+): PickCandidate | undefined {
+  if (domain === 'face') {
+    const {origin, dir} = view.ray(mx, my)
+    const hit = rayCastMesh(mesh, cache, origin, dir)
+    const p = hit && view.project(hit.co[0], hit.co[1], hit.co[2])
+    return hit && p && {type: 'face', index: hit.f, dis: 0, depth: p.depth, co: hit.co}
+  }
+
+  const cands =
+    domain === 'vert'
+      ? pickScreenCircle(mesh, view.project, ['vert'], mx, my, radius)
+      : edgesNear(mesh, view, mx, my, radius)
+  if (cands.length === 0) {
+    return undefined
+  }
+
+  const tris = trianglesNear(mesh, cache, view.project, mx, my, radius)
+  return cands.find((cand) => !isHidden(mesh, view, cand, tris))
 }

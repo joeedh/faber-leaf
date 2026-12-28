@@ -31,6 +31,8 @@ interface EvalResult {
   culls: Record<string, boolean>
   /** The ends of the lines that a tool drew, in the space of the object. */
   lines: Record<string, number[][]>
+  /** What a click on each vertex (0), edge (1) and face (2) of a LeafMesh cube selected. */
+  clicks: {domain: number; hidden: boolean; middle: string; selected: string[]}[]
   /** The LeafMesh vertices that the pointer highlighted. */
   hovers: string[]
   /** Whether saving the mesh renumbers its vertices, its edges and its faces. */
@@ -44,6 +46,7 @@ const emptyResult = (): EvalResult => ({
   moved     : {},
   culls     : {},
   lines     : {},
+  clicks    : [],
   hovers    : [],
   renumbered: [],
 })
@@ -461,6 +464,39 @@ const LEAF_SELECT = `
       clickCorner([1, 1, 1], beside(pixels, toolmodeClick))
       await sleep(100)
       look(pixels + ' pixels beside a vertex')
+    }
+
+    // every corner, and a point beside the middle of every edge and every face, by where the middle is
+    const isHidden = (at) => {
+      const {view3d, object} = ctx()
+      const co = new object.location.constructor(at.map((n) => (n * SIZE) / 2))
+      co.multVecMatrix(object.outputs.matrix.getValue())
+      const mpos = new object.location.constructor(co)
+      view3d.project(mpos)
+      const [hit] = data.castViewRay(ctx(), view3d, object, 4, mpos) ?? []
+      return hit !== undefined && hit.p3d.vectorDistance(co) > 0.1
+    }
+    for (const x of [-1, 0, 1]) {
+      for (const y of [-1, 0, 1]) {
+        for (const z of [-1, 0, 1]) {
+          const middle = [x, y, z]
+          const zeros = middle.filter((n) => n === 0).length
+          if (zeros === 3) {
+            continue
+          }
+          const at = middle.map((n) => n || 0.6)
+          mode([1, 2, 4][zeros])
+          toolmodeClick(0.01, 0.01)
+          clickCorner(at, toolmodeClick)
+          await sleep(20)
+          r.clicks.push({
+            domain  : zeros,
+            hidden  : isHidden(at),
+            middle  : place(middle.map((n) => (n * SIZE) / 2)),
+            selected: leafSelected()[zeros]
+          })
+        }
+      }
     }`.replaceAll('SIZE', String(SIZE))
 
 const REDO_LEAF_SELECT = `
@@ -651,10 +687,11 @@ const LEAF_GESTURES = [
 
 describeRun('gestures on a LeafMesh whose elements are renumbered when it is saved', () => {
   let selections: EvalResult['selections']
+  let clicks: EvalResult['clicks']
   let hovers: string[]
 
   beforeAll(() => {
-    ;({selections, hovers} = runSessions([LEAF_SELECT, REDO_LEAF_SELECT], 0))
+    ;({selections, clicks, hovers} = runSessions([LEAF_SELECT, REDO_LEAF_SELECT], 0))
   }, 250000)
 
   test.each(LEAF_GESTURES)('%s: does something, and redoes in the reopened project, seen from elsewhere', (name) => {
@@ -674,6 +711,22 @@ describeRun('gestures on a LeafMesh whose elements are renumbered when it is sav
     expect(hovers).toEqual([corner, 'nothing'])
     expect(selections['leaf 15 pixels beside a vertex']).toEqual([[corner], [], []])
     expect(selections['leaf 40 pixels beside a vertex']).toEqual([[], [], []])
+  })
+
+  // the view shows two faces of the cube
+  test.each([
+    ['vertex', 0, 6],
+    ['edge', 1, 7],
+    ['face', 2, 2],
+  ])('a click anywhere on a visible %s selects it, and a hidden one is not selected', (_name, domain, visible) => {
+    const shown = clicks.filter((click) => click.domain === domain && !click.hidden)
+    expect(shown.length).toBe(visible)
+    for (const {middle, selected} of shown) {
+      expect(selected).toEqual([middle])
+    }
+    for (const {middle, selected} of clicks.filter((click) => click.domain === domain && click.hidden)) {
+      expect(selected).not.toContain(middle)
+    }
   })
 })
 

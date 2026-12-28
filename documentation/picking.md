@@ -102,17 +102,21 @@ from `scripts/` and is unit-tested directly:
   `rayCastMesh`, which walks the triangulation cache.
 - **`castScreenCircle`** projects each element's representative point straight
   from object-local to screen (`localProjector` — no world-space round trip)
-  and keeps what lands inside the radius.
+  and keeps what lands inside the radius. That point is the vertex itself, an
+  edge's midpoint or the mean of a face's vertices (`elementPoint`).
 - **`castScreenRect`** runs the same containment test against the rect, ordered
   by distance from its centre.
-- **`findNearest`** reduces that same circle query to the nearest hit per
-  requested domain — so click-select and brush-select agree by construction —
-  plus an object-level hit when `selectMask & SelMask.OBJECT`. Clicks and the
-  hover highlight use its default radius, `PICK_RADIUS` (25 pixels).
+- **`findNearest`** returns what `pickNearest` picks in each requested domain, plus
+  an object-level hit when `selectMask & SelMask.OBJECT`.
 
-An element's representative point is the vertex itself, an edge's midpoint or the
-mean of a face's vertices (`elementPoint`). All the screen queries measure to that
-point, so a click on a large face away from its centre misses the face.
+`pickNearest` answers clicks and the hover highlight:
+
+- A face is the one under the pointer.
+- A vertex or an edge is the nearest one within the radius, which is
+  `PICK_RADIUS` (25 pixels) by default. An edge counts over its whole length.
+- A vertex or an edge that a surface hides at that point is skipped, as the
+  overlay does not draw it either. The circle and box queries do reach through
+  the mesh.
 
 All four early-out unless `selectMask` addresses this object, and the domains
 queried are derived from the mask, so object-mode picking returns only the
@@ -149,7 +153,7 @@ unit-test in isolation (`tests/unit/isect_frustum.test.ts`).
 |---|---|---|
 | `SelectCircleLeafMeshOp` (brush) | `addons/builtin/leafmesh/src/select_ops.ts` | `pickScreenCircle(...)` |
 | `SelectBoxLeafMeshOp` (element box) | `addons/builtin/leafmesh/src/select_ops.ts` | `pickScreenRect(...)` |
-| `SelectNearestLeafMeshOp` (element click) | `addons/builtin/leafmesh/src/select_ops.ts` | `pickScreenCircle(...)` |
+| `SelectNearestLeafMeshOp` (element click) | `addons/builtin/leafmesh/src/select_ops.ts` | `pickNearest(...)` |
 | `ObjectBoxSelectOp` (object box) | `scripts/sceneobject/selectops.js` | `ob.data.castScreenRect(...)` for every visible object |
 | `ObjectSelectOneOp` (click) | `scripts/sceneobject/selectops.js` | via `FindNearest` |
 
