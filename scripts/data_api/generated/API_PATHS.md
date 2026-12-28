@@ -1220,15 +1220,18 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.graph.ungroup.graphPath` | prop | StringProperty | Graph Path |  |
 | `toolDefaults.graph.ungroup.nodeId` | prop | StringProperty | Node Id |  |
 | `toolDefaults.image` | struct |  |  |  |
+| `toolDefaults.image.load` | struct |  |  |  |
+| `toolDefaults.image.load.dataPath` | prop | StringProperty | Data Path |  |
+| `toolDefaults.image.load.dataURL` | prop | StringProperty | Data Url |  |
+| `toolDefaults.image.load.fileName` | prop | StringProperty | File Name |  |
 | `toolDefaults.image.open` | struct |  |  |  |
 | `toolDefaults.image.open.dataPath` | prop | StringProperty | Data Path |  |
-| `toolDefaults.image.open.dataURL` | prop | StringProperty | Data Url |  |
-| `toolDefaults.image.open.fileName` | prop | StringProperty | File Name |  |
 | `toolDefaults.leafmesh` | struct |  |  |  |
 | `toolDefaults.leafmesh.bevel_edges` | struct |  |  |  |
 | `toolDefaults.leafmesh.bevel_edges.amount` | prop | FloatProperty | Amount |  |
 | `toolDefaults.leafmesh.bevel_verts` | struct |  |  |  |
 | `toolDefaults.leafmesh.bevel_verts.amount` | prop | FloatProperty | Amount |  |
+| `toolDefaults.leafmesh.bevel_verts.width` | prop | FloatProperty | Width |  |
 | `toolDefaults.leafmesh.extrude_individual` | struct |  |  |  |
 | `toolDefaults.leafmesh.extrude_individual.offset` | prop | FloatProperty | Offset |  |
 | `toolDefaults.leafmesh.extrude_region` | struct |  |  |  |
@@ -1286,6 +1289,7 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.litemesh.assign_material_polygroup.slot` | prop | IntProperty | Slot |  |
 | `toolDefaults.litemesh.bevel_verts` | struct |  |  |  |
 | `toolDefaults.litemesh.bevel_verts.amount` | prop | FloatProperty | Amount |  |
+| `toolDefaults.litemesh.bevel_verts.width` | prop | FloatProperty | Width |  |
 | `toolDefaults.litemesh.extrude_individual` | struct |  |  |  |
 | `toolDefaults.litemesh.extrude_individual.offset` | prop | FloatProperty | Offset |  |
 | `toolDefaults.litemesh.extrude_polygroup` | struct |  |  |  |
@@ -1295,6 +1299,7 @@ methods, and `<prop path="...">` xmlpage tags. `[n]` marks a list index.
 | `toolDefaults.litemesh.generate_uv` | struct |  |  |  |
 | `toolDefaults.litemesh.generate_uv.margin` | prop | FloatProperty | Margin | range 0..0.25 |
 | `toolDefaults.litemesh.inset_region` | struct |  |  |  |
+| `toolDefaults.litemesh.inset_region.width` | prop | FloatProperty | Width |  |
 | `toolDefaults.litemesh.loop_cut` | struct |  |  |  |
 | `toolDefaults.litemesh.loop_cut.t` | prop | FloatProperty | T |  |
 | `toolDefaults.litemesh.mark_seam` | struct |  |  |  |

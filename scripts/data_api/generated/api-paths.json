@@ -10878,6 +10878,37 @@
       "indexed": false,
       "dynamic": false
     },
+    "toolDefaults.image.load": {
+      "kind": "struct",
+      "ownerStruct": "image",
+      "structName": "load",
+      "indexed": false,
+      "dynamic": false
+    },
+    "toolDefaults.image.load.dataPath": {
+      "kind": "prop",
+      "ownerStruct": "load",
+      "indexed": false,
+      "propType": "StringProperty",
+      "uiname": "Data Path",
+      "description": "Data Path"
+    },
+    "toolDefaults.image.load.dataURL": {
+      "kind": "prop",
+      "ownerStruct": "load",
+      "indexed": false,
+      "propType": "StringProperty",
+      "uiname": "Data Url",
+      "description": "Data Url"
+    },
+    "toolDefaults.image.load.fileName": {
+      "kind": "prop",
+      "ownerStruct": "load",
+      "indexed": false,
+      "propType": "StringProperty",
+      "uiname": "File Name",
+      "description": "File Name"
+    },
     "toolDefaults.image.open": {
       "kind": "struct",
       "ownerStruct": "image",
@@ -10892,22 +10923,6 @@
       "propType": "StringProperty",
       "uiname": "Data Path",
       "description": "Data Path"
-    },
-    "toolDefaults.image.open.dataURL": {
-      "kind": "prop",
-      "ownerStruct": "open",
-      "indexed": false,
-      "propType": "StringProperty",
-      "uiname": "Data Url",
-      "description": "Data Url"
-    },
-    "toolDefaults.image.open.fileName": {
-      "kind": "prop",
-      "ownerStruct": "open",
-      "indexed": false,
-      "propType": "StringProperty",
-      "uiname": "File Name",
-      "description": "File Name"
     },
     "toolDefaults.leafmesh": {
       "kind": "struct",
@@ -10947,6 +10962,16 @@
       "propType": "FloatProperty",
       "uiname": "Amount",
       "description": "Amount",
+      "decimalPlaces": 4,
+      "step": 0.1
+    },
+    "toolDefaults.leafmesh.bevel_verts.width": {
+      "kind": "prop",
+      "ownerStruct": "bevel_verts",
+      "indexed": false,
+      "propType": "FloatProperty",
+      "uiname": "Width",
+      "description": "Width",
       "decimalPlaces": 4,
       "step": 0.1
     },
@@ -11486,6 +11511,16 @@
       "decimalPlaces": 4,
       "step": 0.1
     },
+    "toolDefaults.litemesh.bevel_verts.width": {
+      "kind": "prop",
+      "ownerStruct": "bevel_verts",
+      "indexed": false,
+      "propType": "FloatProperty",
+      "uiname": "Width",
+      "description": "Width",
+      "decimalPlaces": 4,
+      "step": 0.1
+    },
     "toolDefaults.litemesh.extrude_individual": {
       "kind": "struct",
       "ownerStruct": "litemesh",
@@ -11561,6 +11596,16 @@
       "structName": "inset_region",
       "indexed": false,
       "dynamic": false
+    },
+    "toolDefaults.litemesh.inset_region.width": {
+      "kind": "prop",
+      "ownerStruct": "inset_region",
+      "indexed": false,
+      "propType": "FloatProperty",
+      "uiname": "Width",
+      "description": "Width",
+      "decimalPlaces": 4,
+      "step": 0.1
     },
     "toolDefaults.litemesh.loop_cut": {
       "kind": "struct",
