@@ -8,8 +8,8 @@
  * crosses the seam. The C++ function names are kept as the TS names so the
  * two files stay diffable line by line.
  *
- * Holes are not a special case. Every ring — outer and hole alike — goes in as
- * a closed run of constraint edges, and interior classification runs a parity
+ * Holes are not a special case. Every ring (outer and hole alike) goes in as a
+ * closed run of constraint edges, and interior classification runs a parity
  * flood fill seeded from outside the super-triangle: crossing a constraint
  * toggles inside/outside. That single mechanism provides all of the hole
  * support.
@@ -202,8 +202,8 @@ function cdtFlip(tris: TriSoup, t1: number, t2: number, c: number, d: number, e:
 
 /**
  * Recover constraint edge (ca, cb) by flipping the crossing, non-constraint,
- * convex-quad edges. Returns false if it stalls — a vertex sitting on the
- * segment, or the cap running out — so the caller can fall back.
+ * convex-quad edges. Returns false if it stalls, so the caller can fall back.
+ * It stalls when a vertex sits on the segment or when the cap runs out.
  */
 function cdtRecoverEdge(
   tris: TriSoup,
@@ -386,9 +386,9 @@ function constraintsSelfIntersect(px: number[], py: number[], edges: number[]): 
  * Triangulate a 2D point set, honouring `constraints` as required edges and
  * keeping only the interior.
  *
- * `points` is xy pairs; `constraints` is index pairs, and every ring — the
- * outer boundary and each hole — must be closed. With no constraints the
- * result is empty, because "interior" is then undefined.
+ * `points` is xy pairs; `constraints` is index pairs, and every ring (the outer
+ * boundary and each hole) must be closed. With no constraints the result is
+ * empty, because "interior" is then undefined.
  */
 export function cdt2d(points: Float64Array, constraints: Int32Array, opts: Cdt2dOptions = {}): Cdt2dResult {
   const restoreDelaunay = opts.restoreDelaunay ?? true

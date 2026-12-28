@@ -257,9 +257,9 @@ image.ImageEditor {
   }
 
   /**
-   * Build the three static display meshes. The geometry never changes —
-   * pan/zoom and image aspect are folded into the projection matrix, a
-   * uniform — so this runs once (lazily) rather than per frame.
+   * Build the three static display meshes. The geometry never changes, because
+   * pan/zoom and image aspect are folded into the projection matrix, a uniform.
+   * This runs once (lazily) rather than per frame.
    *
    * Each mesh carries its own `program` so the WebGPU queue adapter
    * resolves a distinct pipeline per mesh: `SimpleMesh.draw` submits a

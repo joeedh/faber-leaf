@@ -36,7 +36,7 @@
     "lint:prose": "pnpm --loglevel=error exec commentlint --concise",
     "lint:prose:full": "pnpm --loglevel=error exec commentlint",
     "lint" : "node tools/check-lint.mjs",
-    "lint:eslint": "tsx tools/eslint.mts",
+    "lint:eslint": "node tools/eslint.mts",
     "format": "bash node_modules/.bin/prettier --cache --write \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "format:check": "bash node_modules/.bin/prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "markdown-toc": "bash tools/run_markdown_toc.sh"

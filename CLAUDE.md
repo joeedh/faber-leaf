@@ -320,7 +320,7 @@ and `api-paths.json` the machine-readable catalog. `pnpm typecheck` runs
 
 Paths are checked by the `pathux/valid-datapath` ESLint rule, not by the type
 checker: `prop()` takes a plain `string`. A container built with a prefix should
-declare it — `container.withDataPrefix<'shadernetwork.graph.nodes[n].'>()` — so
+declare it (`container.withDataPrefix<'shadernetwork.graph.nodes[n].'>()`), so
 the rule resolves prefix + path exactly instead of accepting any path that ends
 the same way.
 
@@ -362,7 +362,7 @@ budget when you remove edges; never raise one to make the gate pass.
   to commit and/or push the submodule's default branch (and bump the gitlink)
   before doing so.
 - **Worktree teardown:** before removing a worktree, every submodule sitting on its
-  default branch — except the pinned `sculptcore/extern/imgui` — must be committed
+  default branch (except the pinned `sculptcore/extern/imgui`) must be committed
   and pushed, so no work is lost when the checkout goes away.
 
 ## Secondary-agent worktree

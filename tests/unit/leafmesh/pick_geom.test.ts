@@ -1,7 +1,8 @@
 /**
  * The CPU half of picking (P11 §8): raycast, representative points, and the
- * screen-space circle/rect queries. `pick.ts` itself is not reachable here — it
- * imports `@framework/api` — so the viewport arrives as a projector callback.
+ * screen-space circle/rect queries. `pick.ts` itself is not reachable here
+ * because it imports `@framework/api`, so the viewport arrives as a projector
+ * callback.
  */
 
 import {

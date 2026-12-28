@@ -3,12 +3,12 @@
  * P19 §5 step 7, §6 ("unwrap a LiteMesh and a LeafMesh … and assert the results
  * are equivalent for the same input topology").
  *
- * How the solvers behave — convergence, pinning, seeding, packing — is settled
- * in `tests/unit/uv_editor/uv_solve.test.ts` against an in-memory grid. This
- * suite proves what a unit test cannot reach: two independently written
- * providers feed the solvers the same way. Both are addon modules, and jest
- * resolves no `@framework/api`, so the run happens inside one headless NW.js
- * boot and comes back through `--dump`.
+ * How the solvers behave (convergence, pinning, seeding, packing) is settled in
+ * `tests/unit/uv_editor/uv_solve.test.ts` against an in-memory grid. This suite
+ * proves what a unit test cannot reach: two independently written providers
+ * feed the solvers the same way. Both are addon modules, and jest resolves no
+ * `@framework/api`, so the run happens inside one headless NW.js boot and comes
+ * back through `--dump`.
  *
  * "The same input topology" is arranged, not assumed. LiteMesh is triangles
  * only and LeafMesh is not, so the `leafmesh-mirror` fixture rebuilds the
@@ -19,7 +19,7 @@
  *
  * The two sculptcore-free fixtures are `leafmesh`, a quad cube, and
  * `leafmesh-dome`, a grid welded into one non-developable chart. Their legs are
- * the §6 exit condition — unwrap without an engine — standing in for the
+ * the §6 exit condition (unwrap without an engine), standing in for the
  * `--no-sculptcore` build the CI gate gets to later. The dome is also the only
  * fixture whose charts are curved, so it is the one where the solver has real
  * angle error to work down rather than a plane fit that is already exact.
@@ -310,8 +310,8 @@ maybe.each(backendTable(backends))('unwrapping through IUVSource (%s)', (backend
     })
 
     test('the packer reported its bins over ImageBus', () => {
-      // Four sides per bin. Cleared by unwrap and by pack — the two ops that
-      // lay islands out — so an earlier run's rectangles never outlive it.
+      // Four sides per bin. Cleared by unwrap and by pack (the two ops that lay
+      // islands out), so an earlier run's rectangles never outlive it.
       expect(result.ops!.bins).toBeGreaterThanOrEqual(4)
       expect(result.ops!.bins! % 4).toBe(0)
       expect(result.ops!.binsFinite).toBe(true)

@@ -106,8 +106,8 @@ export abstract class AddLiteMeshShapeOp<Inputs extends PropertySlots = {}> exte
 
   // Lightweight undo: track + remove the created object/mesh/material. The
   // default ToolOp undo does a full async loadUndoFile, but ToolStack.rerun()
-  // re-execs synchronously right after undo() — before that async reload
-  // settles — so the re-exec wrote into a stale context and the mesh vanished
+  // re-execs synchronously right after undo() (before that async reload
+  // settles), so the re-exec wrote into a stale context and the mesh vanished
   // (ImmediateTODOs #10). A synchronous remove/re-create avoids the reload.
   undoPre(ctx: ToolContext): void {
     this._prevActiveSelected = Boolean((ctx.scene?.objects?.active?.flag ?? 0) & ObjectFlags.SELECT)
@@ -601,10 +601,10 @@ export class SculptLayerSetFlagOp extends SculptLayerOpBase<{
 /**
  * Make a sculpt layer the edit target (sculptLayersV2), or clear it with
  * layer=-1. While targeted, every brush/dyntopo/GPU stroke edits the layer by
- * construction (the delta is derived from co); the engine enables the layer
- * and pins its weight to 1 on activation. Undo replays setActiveEditLayer with
- * the previous target — folds are semantically no-ops, so no column snapshot
- * is needed — then restores the pinned layer's previous weight/enabled state.
+ * construction (the delta is derived from co); the engine enables the layer and
+ * pins its weight to 1 on activation. Undo replays setActiveEditLayer with the
+ * previous target, then restores the pinned layer's previous weight/enabled
+ * state. Folds are semantically no-ops, so no column snapshot is needed.
  */
 export class SculptLayerSetTargetOp extends SculptLayerOpBase<{layer: IntProperty}> {
   _prevTarget = -1
@@ -959,9 +959,9 @@ export class VdmEnableOp extends VdmOpBase {
 }
 
 /**
- * Detach the active LiteMesh's VDM store. The instance is released, not
- * freed (see VdmEnableOp), so undo re-attaches it with every texel — and
- * every stroke-history chunk that references it — intact.
+ * Detach the active LiteMesh's VDM store. The instance is released, not freed
+ * (see VdmEnableOp), so undo re-attaches it with every texel and every
+ * stroke-history chunk that references it intact.
  */
 export class VdmDeleteOp extends VdmOpBase {
   _store?: VdmStore
@@ -1463,8 +1463,8 @@ export class TriangulateLiteMeshOp extends LiteMeshAttrOp {
  * Reorder the active LiteMesh's elements for cache locality (depth-first BVH
  * order), making subsequent sculpting/dyntopo faster. The reorder is recorded as
  * a single step on the shared MeshLog undo stack (`SpatialTree::applyReorder` via
- * `MeshLog::reorderForLocality`), so undo/redo route through MeshLog — not a
- * serialize snapshot — keeping the TS toolstack and the C++ stack in sync exactly
+ * `MeshLog::reorderForLocality`), so undo/redo route through MeshLog (not a
+ * serialize snapshot), keeping the TS toolstack and the C++ stack in sync exactly
  * like a sculpt stroke. `_logStepId` captures the pushed step for undo-mem
  * accounting.
  */

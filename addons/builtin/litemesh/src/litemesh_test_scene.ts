@@ -3,12 +3,12 @@
  * registry (`scripts/core/test_scenes.ts`), driven by the NW.js CLI harness
  * (`--gen-scene litemesh-cube`, see `scripts/core/test_harness.ts`).
  *
- * This lives in the lite-mesh layer — not core — because building the scene
+ * This lives in the lite-mesh layer (not core) because building the scene
  * constructs a `LiteMesh` (which pulls in sculptcore via `@sculptcore/api`),
  * and core must not depend on lite-mesh / sculptcore. The registration is the
- * same downward-inversion the old BREP default scene used for
- * the startup cube. The builders are handed to `api.registerTestScene` by the
- * addon's `register(api)` hook, so they come back out on disable.
+ * same downward-inversion the old BREP default scene used for the startup cube.
+ * The builders are handed to `api.registerTestScene` by the addon's
+ * `register(api)` hook, so they come back out on disable.
  *
  * The scene is built *procedurally* at startup (rather than loaded from a
  * `.wproj`): the construction is deterministic, so the native and WASM

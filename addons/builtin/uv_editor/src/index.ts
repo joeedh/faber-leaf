@@ -6,7 +6,7 @@
  * headlessly against the in-memory `IUVSource` double, in a build with no
  * geometry engine at all.
  *
- * The addon shell — the editor component, its ToolOps, registration — is
+ * The addon shell (the editor component, its ToolOps, registration) is
  * `main.ts` and is not part of this module.
  */
 

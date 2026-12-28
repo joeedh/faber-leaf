@@ -490,10 +490,11 @@ export class AddonManager {
 
   /**
    * The single unified load pipeline. Collects builtin (already pending) +
-   * index.json + storage sources, materializes them into records in dependency
-   * order, then — when `autoEnable` — enables every record by default (deps
-   * first). Persisted per-addon enabled state is reconciled afterward by
-   * settings._loadAddons(), which disables user-disabled addons honoring deps.
+   * index.json + storage sources and materializes them into records in
+   * dependency order. When `autoEnable` is set, it then enables every record by
+   * default (deps first). Persisted per-addon enabled state is reconciled
+   * afterward by settings._loadAddons(), which disables user-disabled addons
+   * honoring deps.
    */
   async start(autoEnable: boolean = true): Promise<void> {
     await this.collectIndexSources()
@@ -544,8 +545,8 @@ export class AddonManager {
 
   /**
    * Records an addon this build withholds and reports whether the caller should
-   * skip it. Both exclusions withhold the source entirely — no module import, no
-   * record — so `isEnabled()` is false by construction. `firstParty` is false
+   * skip it. Both exclusions withhold the source entirely (no module import, no
+   * record), so `isEnabled()` is false by construction. `firstParty` is false
    * for user-installed addons and for test fixtures, which a distribution's
    * allow-list does not touch: neither one is a shipping decision.
    */

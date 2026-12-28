@@ -107,9 +107,9 @@ export interface IBVHCreateArgs<TriT = unknown, BVHT = unknown> {
  * Vertex shape used by BVH queries. Mesh-agnostic: a "vertex" here is anything
  * that has a position, normal, neighbor iterator, and custom-data container.
  *
- * `CDArray` is parametric so mesh code can pin the concrete `CDElemArray`
- * type — getting indexed access (`v.customData[i]`) and typed `get<T>()` —
- * without forcing util/scene/etc. to import the mesh-side type. Mesh-agnostic
+ * `CDArray` is parametric so mesh code can pin the concrete `CDElemArray` type
+ * without forcing util/scene/etc. to import the mesh-side type. Pinning it
+ * gives indexed access (`v.customData[i]`) and typed `get<T>()`. Mesh-agnostic
  * callers leave it `unknown`.
  */
 export interface IBVHVertex<CDArray = unknown> {

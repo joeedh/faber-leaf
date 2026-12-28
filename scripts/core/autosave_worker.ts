@@ -1,7 +1,7 @@
 /**
- * Autosave compression worker (plan §5.4). A module Web Worker — works in both
- * the browser and the NW.js renderer — that lz4-frames raw mesh payloads off
- * the main thread. It carries ONLY the dependency-free lz4 codec; it never loads
+ * Autosave compression worker (plan §5.4). A module Web Worker that lz4-frames
+ * raw mesh payloads off the main thread. It works in both the browser and the
+ * NW.js renderer. It carries ONLY the dependency-free lz4 codec; it never loads
  * the sculptcore addon (which is main-thread-only) or touches the filesystem.
  *
  * Protocol: main posts {id, buffers: ArrayBuffer[]} (raw `Mesh_serializeRaw`

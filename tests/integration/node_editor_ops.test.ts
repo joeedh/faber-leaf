@@ -166,8 +166,9 @@ maybe('CTX.debug via the --eval harness bridge', () => {
   beforeAll(() => {
     // The `--eval` flag runs JS in global scope (CTX reachable) before --run
     // tools (see CLAUDE.md's "Debug context API" guide). Two evals: the first
-    // exercises CTX.debug reflection (and throws — aborting the second — if it's
-    // broken), the second drives a ToolOp whose effect is observable in --dump.
+    // exercises CTX.debug reflection (and throws if it's broken, which aborts
+    // the second), the second drives a ToolOp whose effect is observable in
+    // --dump.
     dump = runHarness(nwExe!, {
       evals: [
         "if (CTX.debug.listEditorTypes().filter(e => e.areaname === 'MaterialEditor').length !== 1)" +

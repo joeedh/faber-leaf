@@ -53,8 +53,8 @@ describe('uv layer discovery', () => {
 
     ensureUVCoords(mesh, 'UVMap')
     ensureUVCoords(mesh, 'second')
-    // A Float2 layer on another domain, and an internal one on this domain,
-    // are storage — neither is a UV map the editor may open.
+    // A Float2 layer on another domain and an internal one on this domain are
+    // storage, and neither is a UV map the editor may open.
     mesh.attrs.add(Domain.VERT, 'notUV', AttrType.Float2)
     mesh.attrs.add(Domain.CORNER, '.hidden', AttrType.Float2)
     mesh.attrs.add(Domain.CORNER, 'weight', AttrType.Float)

@@ -2,12 +2,12 @@
  * P10 — criterion 9's half: a settings blob and a startup file written by one
  * addon set load in a build with a different one.
  *
- * Two NW.js boots sharing an app-storage directory. The first ("set A") turns
- * on every default-off builtin, changes a couple of scalar prefs, saves
- * settings, and saves a scene as the startup file. The blob is then edited into
- * what a *fuller* build's blob looks like from here — an addon switched off,
- * one addon's key removed entirely, and a key for an addon this build has never
- * heard of — and the second boot ("set B") reads both files back.
+ * Two NW.js boots sharing an app-storage directory. The first ("set A") turns on
+ * every default-off builtin, changes a couple of scalar prefs, saves settings,
+ * and saves a scene as the startup file. The blob is then edited into what a
+ * *fuller* build's blob looks like from here, and the second boot ("set B")
+ * reads both files back. The edit switches one addon off, removes one addon's
+ * key entirely, and adds a key for an addon this build has never heard of.
  *
  * The startup file is the assertion that matters: `genDefaultFile` catches a
  * failed load and silently falls back to the default scene, and the default

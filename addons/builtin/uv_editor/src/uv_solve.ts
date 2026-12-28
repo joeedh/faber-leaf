@@ -19,8 +19,8 @@
  *
  * Nothing here imports the host at runtime, the same property `uv_edit_geom.ts`
  * has and for the same reason: unwrapping is testable with no engine, no app
- * and no geometry behind the source. The one host coupling the archive did
- * have — the packer reporting its bins to `ImageBus` — is a callback here.
+ * and no geometry behind the source. The one host coupling the archive did have
+ * (the packer reporting its bins to `ImageBus`) is a callback here.
  */
 
 import {Constraint, Matrix4, Solver, Vector2, Vector3, math} from '@framework/pathux'

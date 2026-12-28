@@ -238,7 +238,7 @@ maybe('litemesh quad-remesh ToolOp (native↔WASM)', () => {
 
   test('native and WASM remeshed geometry/topology dumps match within tolerance', () => {
     // Compare the per-object geometry (GPU buffers, leaf counts) of the remeshed
-    // result — the bytes the renderer would upload — across backends. This is the
+    // result (the bytes the renderer would upload) across backends. This is the
     // core M6h claim: the remesh OUTPUT is identical through either seam.
     const mismatches = diffDump(nativeDump.objects, wasmDump.objects, '/objects')
     if (mismatches.length) {

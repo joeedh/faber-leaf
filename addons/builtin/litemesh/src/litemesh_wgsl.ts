@@ -18,7 +18,7 @@ import type {ShaderDef} from '@sculptcore/api'
 
 /** Overlay depth bias (polygonOffset-style): pull the vertex toward the viewer
  * by a fraction of the REMAINING clip range, `z -= BIAS * (w - z)`. Perspective
- * depth is hyperbolic — (w-z)/w ~ near/dist — so this scales with the local
+ * depth is hyperbolic, with (w-z)/w ~ near/dist, so this scales with the local
  * depth-buffer resolution like glPolygonOffset's units term: a constant NDC
  * offset instead either z-fights up close or pulls back-side lines through the
  * surface at distance. WebGPU's pipeline depthBias only applies to triangle

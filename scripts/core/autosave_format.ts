@@ -1,14 +1,15 @@
 /**
  * Autosave split-serialization container (plan §5.3, option b).
  *
- * An autosave file is the normal `createFile()` "shell" — with each LiteMesh's
- * mesh bytes replaced inline by an 8-byte placeholder (`LMB1` + u32 blobId) —
- * followed by a blob table mapping blobId → that mesh's `SCULPT00` compressed
- * bytes. Recovery parses the table into a resolver the LiteMesh load path
- * consults (see serialize_cache `DeferredBlobResolver`). This is a separate
- * versioned artifact; the canonical `app.save` format is untouched.
+ * An autosave file is the normal `createFile()` "shell" followed by a blob
+ * table. In the shell, an 8-byte placeholder (`LMB1` + u32 blobId) replaces
+ * each LiteMesh's mesh bytes inline. The table maps blobId → that mesh's
+ * `SCULPT00` compressed bytes. Recovery parses the table into a resolver the
+ * LiteMesh load path consults (see serialize_cache `DeferredBlobResolver`).
+ * This is a separate versioned artifact; the canonical `app.save` format is
+ * untouched.
  *
- * Pure byte plumbing — no sculptcore / lite-mesh imports — so it sits in core
+ * Pure byte plumbing with no sculptcore / lite-mesh imports, so it sits in core
  * and is unit-testable in isolation.
  */
 

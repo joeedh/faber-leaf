@@ -317,7 +317,7 @@ maybe('renderengine ↔ sculptcore dynamic attributes', () => {
   test('a frame-attribute request resolves to a populated vertex buffer (V3 frame slot)', () => {
     // The VDM fragment path (displacementAndSubSurf V3) requests the F3 frame
     // vertex layers by name. With Mesh_updateFrames run first the layers exist,
-    // so the GENERIC (float3) request must resolve — not report missing — and
+    // so the GENERIC (float3) request must resolve (not report missing) and
     // sculptcore must fill a real per-vertex buffer with unit-ish tangents.
     const dump = runAttrScene(
       nwExe!,

@@ -203,7 +203,8 @@ window.css2rgba = css2rgba;
 
 export {View3DHandler, View3DOp} from './view3d_ops_base.js'
 
-/** A drag that moves the camera, which is not undoable. Escape and Enter leave it where it is. */
+/** A drag that moves the camera. The camera is view state, so the drag adds no undo step, and
+ * Escape and Enter leave the camera where it is. */
 class ViewDragHandler<Op extends ToolOpAny> extends ToolHandler<Op, ViewContext> {
   first = true
   last_mpos = new Vector2()

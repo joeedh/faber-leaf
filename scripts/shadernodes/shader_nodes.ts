@@ -110,11 +110,11 @@ shader.ClosureSocket {
       uiname: 'Surface',
       color : [0.59, 0.78, 1.0, 1.0],
       // A closure has no editable scalar value, so suppress the base socket's
-      // inline value editor. Without this an *unconnected* closure socket
-      // (e.g. a Diffuse `surface` output with nothing plugged in) makes
-      // NodeSocketType.buildUI call container.prop('value'), which throws —
-      // ClosureSocket exposes `data`, not `value` — and the throw aborts the
-      // socket-widget build so the output dot never renders.
+      // inline value editor. Without this an *unconnected* closure socket (e.g.
+      // a Diffuse `surface` output with nothing plugged in) makes
+      // NodeSocketType.buildUI call container.prop('value'). That throws,
+      // because ClosureSocket exposes `data` and not `value`, and the throw
+      // aborts the socket-widget build so the output dot never renders.
       flag  : SocketFlags.NO_UI_EDITING,
     }
   }

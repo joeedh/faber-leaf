@@ -2,7 +2,7 @@
  * Registry of importable / exportable file formats.
  *
  * Core knows how to read and write its own project file and nothing else. Every
- * interchange format — STL, OBJ, glTF — belongs to whichever subsystem owns the
+ * interchange format (STL, OBJ, glTF) belongs to whichever subsystem owns the
  * data it carries, and is contributed here through `AddonAPI.registerFileFormat`
  * so that disabling that subsystem removes the menu entry rather than leaving a
  * command that throws. See `documentation/geometry-contract.md` §9.

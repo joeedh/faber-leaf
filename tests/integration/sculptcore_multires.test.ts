@@ -461,8 +461,8 @@ maybe('sculptcore multires subsurf (level switch / writeback / down-refit)', () 
     expect(native.tileCount).toBe(wasm.tileCount)
     expect(native.atlasFloatCount).toBe(wasm.atlasFloatCount)
     // Bit-exact since the F3 frame provider went transcendental-free (the X1
-    // follow-up): the curvature seed now uses only IEEE-exact ops, so frames —
-    // and therefore texels — are identical across backends.
+    // follow-up): the curvature seed now uses only IEEE-exact ops, so frames
+    // (and therefore texels) are identical across backends.
     expect(native.atlasQuantChecksum).toBe(wasm.atlasQuantChecksum)
     expect(native.atlasChecksum).toBe(wasm.atlasChecksum)
   })

@@ -7,8 +7,8 @@
  * Nothing here knows what is being sculpted. This file was hoisted out of the
  * TS PBVH stack (P4) precisely so `SculptCorePaintMode` could extend
  * `PaintToolModeBase` without reaching into files P5 then deleted; the
- * BVH-driven halves that used to live alongside it — sample gathering,
- * `PaintOpBase`, `PaintOpMesh` — went with that delete.
+ * BVH-driven halves that used to live alongside it (sample gathering,
+ * `PaintOpBase`, `PaintOpMesh`) went with that delete.
  *
  * Struct names are load-bearing. `PaintSample`, `PaintSampleProperty`,
  * `BrushProperty` and `PaintToolModeBase` are all on disk in any .wproj saved

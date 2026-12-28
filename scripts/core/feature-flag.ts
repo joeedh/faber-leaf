@@ -21,12 +21,12 @@ export interface FeatureFlag {
 
 declare global {
   /**
-   * Flag keys, contributed by declaration merging. The host defines no flags —
-   * a flag describes a feature, and features live in addons — so an addon adds
-   * its keys with `declare global { interface FeatureFlagRegistry { … } }` and
-   * `FeatureFlags.get/set` stay typo-checked without the host naming anything.
-   * A build whose augmentations are all absent degrades to `string`, which is
-   * looser but never wrong.
+   * Flag keys, contributed by declaration merging. The host defines no flags,
+   * because a flag describes a feature and features live in addons. An addon
+   * adds its keys with `declare global { interface FeatureFlagRegistry { … } }`
+   * and `FeatureFlags.get/set` stay typo-checked without the host naming
+   * anything. A build whose augmentations are all absent degrades to `string`,
+   * which is looser but never wrong.
    */
 
   interface FeatureFlagRegistry {}

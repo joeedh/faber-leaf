@@ -411,8 +411,8 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
   }
 
   /** Apply one evenly-spaced driver dab to the surface, plus a mirrored dab for
-   * every active symmetry axis. The per-dab work — including the object-local ray
-   * reflection — lives in {@link applyDabOne}. */
+   * every active symmetry axis. The per-dab work (including the object-local ray
+   * reflection) lives in {@link applyDabOne}. */
   applyDab(ctx: ViewContext | ToolContext, ps: PaintSample): void {
     if (!this.inStep) {
       return
@@ -547,9 +547,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
         // Fold clamp hit its ceiling — on a (topo-locked) multires base the
         // remedy is another level (X1 prompt signal). Note once per stroke.
         this._vdmClampNoted = true
-        ;(ctx as {message?: (msg: string) => void})?.message?.(
-          'VDM detail clamped — add a multires level for more'
-        )
+        ;(ctx as {message?: (msg: string) => void})?.message?.('VDM detail clamped — add a multires level for more')
       }
     } else {
       // Make the painted attribute visible (color/polygroup) without a manual
@@ -716,11 +714,12 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
       // View-normal automasking reads the eye->surface ray in object space,
       // pinned per stroke (see strokeViewDir); each mirror image reflects the
       // pinned primary ray so it masks against its own silhouette (symmetric
-      // strokes mask symmetrically). Safe because the view factor is DYNAMIC —
-      // evaluated in strength() per dab with this image's ray — never cached
-      // per vertex. (The old per-stroke factor cache initialized whole spatial
-      // leaves from whichever image reached them first, mixing opposed rays in
-      // leaf-sized blocks: the ntest.wproj node-boundary tearing.)
+      // strokes mask symmetrically). Safe because the view factor is DYNAMIC:
+      // strength() evaluates it per dab with this image's ray, and nothing
+      // caches it per vertex. (The old per-stroke factor cache initialized
+      // whole spatial leaves from whichever image reached them first, mixing
+      // opposed rays in leaf-sized blocks: the ntest.wproj node-boundary
+      // tearing.)
       if (this.strokeViewDir === undefined) {
         // The first dab of a stroke is always the primary image.
         this.strokeViewDir = new Vector3(viewvec)
@@ -763,15 +762,15 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
       }
 
       // Anchored/Drag Dot live preview (step 2a): every dab but the stroke's
-      // last is provisional — rolled back the instant the next one lands —
+      // last is provisional and is rolled back the instant the next one lands,
       // so a long drag never leaves a trail of committed partial dabs behind
       // (required for Drag Dot's discrete-stamp semantics; a memory-bloat
       // optimization for Grab/Kelvinlet's idempotent from-orig kernel). Under
       // symmetry, one driver tick's primary dab (mirrorIdx 0) starts the
       // preview session and each mirror image extends it with its own region
-      // (extendPreviewDab) rather than resetting it — the whole group of
-      // dabs then rolls back together as one unit when the NEXT tick's
-      // primary dab lands.
+      // (extendPreviewDab) rather than resetting it — the whole group of dabs
+      // then rolls back together as one unit when the NEXT tick's primary dab
+      // lands.
       const doPreview = brush.strokeMethod !== StrokeMethod.PATH
 
       // One unified dab: dyntopo pre-pass (if params != null), node filter,

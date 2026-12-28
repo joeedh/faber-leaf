@@ -8,9 +8,9 @@
  * blob carries both the UV column and the sidecar, and a reloaded file answers
  * the same through a *different* source instance over a *different* mesh.
  *
- * Headless because none of that exists outside the app — the serializer, the
- * addon that provides the source, and the `.wproj` writer are all app-side —
- * and because the editor's ops ship in an *external* addon, so only a real boot
+ * Headless because none of that exists outside the app (the serializer, the
+ * addon that provides the source, and the `.wproj` writer are all app-side) and
+ * because the editor's ops ship in an *external* addon, so only a real boot
  * that started its addons can invoke them.
  *
  * Elements are compared by *ring position* (face i, slot j), not by handle.

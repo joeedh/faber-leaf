@@ -156,9 +156,9 @@ function branchSubmodulesFromRemoteMaster() {
 
 // --- copy the local eslint cache (content-addressed; safe to share) ---
 // tools/eslint.mts keys its result/config cache entries by (config hash, eslint
-// version, CLI args, path relative to the repo root, file-content hash) — none
-// of which are worktree-specific — so copying the whole directory verbatim
-// gives the new worktree a warm cache instead of relinting the tree cold.
+// version, CLI args, path relative to the repo root, file-content hash). None
+// of these are worktree-specific, so copying the whole directory verbatim gives
+// the new worktree a warm cache instead of relinting the tree cold.
 {
   const srcCache = Path.join(MAIN, '.eslintcache')
   if (fs.existsSync(srcCache)) {

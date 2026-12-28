@@ -3,8 +3,8 @@
  *
  * A sibling of the box-modeling mode, but addon-owned: it is registered from
  * `register(api)` through `api.register(...)`, and every symbol it needs comes
- * off the framework hub. It holds only view/tool state — the selection domains,
- * the overlay toggles the step-2 overlay reads, and the circle-select radius —
+ * off the framework hub. It holds only view/tool state (the selection domains,
+ * the overlay toggles the step-2 overlay reads, and the circle-select radius)
  * and dispatches the `leafmesh.select_*` ToolOps.
  */
 

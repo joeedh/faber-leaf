@@ -354,11 +354,11 @@ function strokeAndMeasure(
 
 /**
  * Run a *moving* grab-style stroke (kelvinlet/grab/snakehook) and return the
- * displacement metrics projected onto +X. Grab brushes need moving dabs —
- * `grabTo` is the per-dab displacement, zero until the brush moves — so this
- * marches `dabCount` dabs along +X near the +Z pole and measures how far the
- * surface follows. `axis = [1,0,0]` makes `meanAlongNormal` the mean pull in
- * the stroke direction.
+ * displacement metrics projected onto +X. Grab brushes need moving dabs,
+ * because `grabTo` is the per-dab displacement and is zero until the brush
+ * moves. This marches `dabCount` dabs along +X near the +Z pole and measures
+ * how far the surface follows. `axis = [1,0,0]` makes `meanAlongNormal` the
+ * mean pull in the stroke direction.
  */
 function grabStrokeAndMeasure(
   mesh: LiteMesh,

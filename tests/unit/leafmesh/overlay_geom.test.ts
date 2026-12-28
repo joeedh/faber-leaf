@@ -1,7 +1,7 @@
 /**
  * The selection overlay's geometry (P12 §4, step 2). `overlay_geom.ts` decides
- * what the viewport shows without touching `scripts/`, so the whole decision —
- * which primitives, which colours, how far off the surface — is checked here
+ * what the viewport shows without touching `scripts/`, so the whole decision
+ * (which primitives, which colours, how far off the surface) is checked here
  * rather than by eye.
  */
 

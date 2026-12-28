@@ -134,8 +134,8 @@ export interface StrokeDriverOptions {
   /** ANCHORED only: which scalar the anchor->cursor drag drives live. */
   anchoredLiveMode?: AnchoredLiveMode
   /** `params.radius` is in world units (BrushRadiusModes.WORLD) rather than
-   * screen px. The driver converts at the point of use — spacing walks and the
-   * anchored live radius — so a world-unit brush never gets read as pixels. */
+   * screen px. The driver converts at the point of use (spacing walks and the
+   * anchored live radius), so a world-unit brush never gets read as pixels. */
   radiusIsWorld?: boolean
 }
 

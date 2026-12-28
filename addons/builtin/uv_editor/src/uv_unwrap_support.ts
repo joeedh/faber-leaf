@@ -85,8 +85,9 @@ function cornerAngle(a: Coords, b: Coords, c: Coords, n: number): number {
 
 /**
  * Every UV in face-ring order. Two sources describing the same topology agree
- * on that order and on nothing else — element handles are each provider's own
- * numbering — so it is the only ordering a parity check can compare in.
+ * on that order and on nothing else, because element handles are each
+ * provider's own numbering. That makes it the only ordering a parity check can
+ * compare in.
  */
 function ringUVs(source: IUVSource, layer: number): Float32Array {
   const rings = source.getUVFaceRings(layer, source.listUVFaces(layer))

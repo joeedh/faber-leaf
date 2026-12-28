@@ -9,11 +9,11 @@ import {defineConfig, devices} from '@playwright/test'
  *
  * - Specs live in `tests/e2e/` with a `.e2e.ts` suffix so Jest's
  *   `*.test.ts` glob never collects them (and vice-versa).
- * - The dev server (`tools/serv.js`) is started automatically on a
- *   dedicated test port (5099) — separate from the dev port (5007) — so
- *   running e2e tests never collides with a hand-started `pnpm serv`.
- *   `pnpm build` runs first because `index.html` dynamically imports
- *   `build/entry_point.js`, which must exist before the page can boot.
+ * - The dev server (`tools/serv.js`) is started automatically on a dedicated
+ *   test port (5099), separate from the dev port (5007), so running e2e tests
+ *   never collides with a hand-started `pnpm serv`. `pnpm build` runs first
+ *   because `index.html` dynamically imports `build/entry_point.js`, which must
+ *   exist before the page can boot.
  * - `reuseExistingServer: false` makes Playwright always start/stop the
  *   server itself (and restart it each run).
  */

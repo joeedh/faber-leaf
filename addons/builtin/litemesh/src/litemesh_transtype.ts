@@ -2,11 +2,11 @@
  * LiteMeshTransType — the box-modeling transform bridge (Milestone 1 of
  * documentation/plans/boxModelingTools.md, §3a).
  *
- * A single TS substrate that plugs a sculptcore LiteMesh into the existing
- * view3d transform system (`scripts/editors/view3d/transform/`), so a grab of
- * the current selection — and every "T" modeling tool that hands off to
- * `view3d.translate` — reuses its modal loop, constraints, numeric entry, header
- * readout and snapping with no new transform math.
+ * A single TS substrate that plugs a sculptcore LiteMesh into the existing view3d
+ * transform system (`scripts/editors/view3d/transform/`), so a grab of the
+ * current selection reuses its modal loop, constraints, numeric entry, header
+ * readout and snapping with no new transform math. Every "T" modeling tool that
+ * hands off to `view3d.translate` does the same.
  *
  * Mirrors `MeshTransType`: it works in the object's local space (genData reads
  * the movable verts' local positions as backups; applyTransform writes

@@ -103,8 +103,9 @@ export class ObjectPanel extends ColumnFrame<ViewContext> {
         continue
       }
 
-      // The registry is context-agnostic — core cannot name ViewContext without
-      // closing a cycle — so the container's context parameter is re-bound here.
+      // The registry is context-agnostic because core cannot name ViewContext
+      // without closing a cycle, so the container's context parameter is
+      // re-bound here.
       const sub = (contribution.uiName ? this.panel(contribution.uiName) : this) as unknown as Container
       contribution.build(sub, this.ctx, data)
     }

@@ -11,8 +11,8 @@
  *
  * Authoritative state, the part that is serialized: `v.co`, `e.v1/v2`, `c.v`,
  * `c.next`, `l.c`, `l.next`, `f.l`, and the attribute layers. Everything else
- * — disk cycles, radial cycles, `c.e`, `c.prev`, `c.l`, `l.size`, `l.f`,
- * `f.listCount` — is derived, and `rebuildDerivedTopo()` regenerates all of it
+ * (disk cycles, radial cycles, `c.e`, `c.prev`, `c.l`, `l.size`, `l.f`,
+ * `f.listCount`) is derived, and `rebuildDerivedTopo()` regenerates all of it
  * from the authoritative half.
  *
  * Cycles are kept in **canonical ascending index order**: a vertex's disk runs

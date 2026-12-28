@@ -17,9 +17,9 @@
  * geometry behind it at all. Every rule that could hide in a UI callback
  * lives in this file for the same reason.
  *
- * Handles are valid only until {@link IUVSource.topoStamp} moves. Anything
- * here that hands handles back to a caller who will hold them — a
- * transform, a flag snapshot — carries the stamp it read them at.
+ * Handles are valid only until {@link IUVSource.topoStamp} moves. Anything here
+ * that hands handles back to a caller who will hold them (a transform, a flag
+ * snapshot) carries the stamp it read them at.
  */
 
 import type {ElementHandles, IUVSource} from '@framework/api'

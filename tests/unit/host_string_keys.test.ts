@@ -1,9 +1,9 @@
 /**
  * P8 (W1c): the host's remaining *string-keyed* edges into the BREP mesh.
  *
- * These are the edges dependency-cruiser cannot see — a struct name, a toolpath
- * literal, a legacy-name table — and each one is a boot failure or a dead
- * hotkey when the mesh addon is absent. See
+ * These are the edges dependency-cruiser cannot see (a struct name, a toolpath
+ * literal, a legacy-name table), and each one is a boot failure or a dead hotkey
+ * when the mesh addon is absent. See
  * documentation/plans/2026-08-15-0335-w1-registry-hooks-and-string-key-severing.md.
  */
 

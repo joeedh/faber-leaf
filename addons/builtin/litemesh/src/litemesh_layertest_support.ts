@@ -210,13 +210,14 @@ function dumpCoFlat(mesh: LiteMesh): Float32Array {
 }
 
 /**
- * V5 gate: one LAYER_DRAW stroke through the REAL tool mapping — brush.tool =
- * SculptTools.LAYER_DRAW routed via TOOL_TO_SCULPTBRUSH / resolveDabPolicy /
- * activeAttrLayerIndex (no brushTypeOverride / attrLayerOverride seams) — plus
- * a settings-mutator round-trip (weight halved + restored, layer disabled +
- * re-enabled) exercising the Mesh_layerSet* wraps on both backends, then one
- * MeshLog undo. Positions are read CPU-side (dumpVertCo), so no GPU-buffer
- * layout hazards from tree rebuilds.
+ * V5 gate: one LAYER_DRAW stroke through the REAL tool mapping, then a
+ * settings-mutator round-trip, then one MeshLog undo. The stroke sets
+ * brush.tool = SculptTools.LAYER_DRAW and is routed via TOOL_TO_SCULPTBRUSH /
+ * resolveDabPolicy / activeAttrLayerIndex (no brushTypeOverride /
+ * attrLayerOverride seams). The round-trip (weight halved + restored, layer
+ * disabled + re-enabled) exercises the Mesh_layerSet* wraps on both backends.
+ * Positions are read CPU-side (dumpVertCo), so no GPU-buffer layout hazards
+ * from tree rebuilds.
  */
 function layerToolTest(): LayerToolTestResult {
   const result: LayerToolTestResult = {ok: false}

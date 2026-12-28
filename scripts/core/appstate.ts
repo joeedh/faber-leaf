@@ -1075,9 +1075,7 @@ export class AppState {
         this.toolstack.ctx = this.ctx
       } else {
         // RootLoadFileOp refuses canRun; it only ever runs through replay
-        this.toolstack.prepend(
-          new RootLoadFileOp(filectx.buf instanceof DataView ? filectx.buf.buffer : filectx.buf)
-        )
+        this.toolstack.prepend(new RootLoadFileOp(filectx.buf instanceof DataView ? filectx.buf.buffer : filectx.buf))
         this.toolstack.cur = 0
       }
     }

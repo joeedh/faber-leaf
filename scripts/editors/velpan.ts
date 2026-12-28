@@ -206,7 +206,8 @@ VelPan {
 }
 nstructjs.register(VelPan)
 
-/** The drag of a {@link VelPanPanOp}. It moves the view itself, which is not undoable. */
+/** The drag of a {@link VelPanPanOp}. The drag moves only the view, so it adds no undo
+ * step. */
 export class VelPanPanHandler extends ToolHandler<VelPanPanOp, ToolContext> {
   start_pan = new Vector2()
   first = true

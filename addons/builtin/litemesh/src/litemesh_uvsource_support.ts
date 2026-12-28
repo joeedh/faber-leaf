@@ -9,7 +9,7 @@
  * `--eval` and reports through `--dump` (see
  * `tests/integration/uv_source_conformance.test.ts`).
  *
- * Each case gets a mesh of its own — half of them write — and every mesh is
+ * Each case gets a mesh of its own, because half of them write. Every mesh is
  * freed afterwards, because a LiteMesh owns C++ allocations that no GC reaches.
  *
  * Pulled in as a side-effect import from `litemesh_test_scene.ts`.

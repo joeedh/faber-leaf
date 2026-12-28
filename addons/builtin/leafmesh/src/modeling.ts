@@ -10,9 +10,9 @@
  * time, with a test — it does not grow one here.
  *
  * All three tools are the same rewrite: snapshot the region, duplicate the
- * vertices that have to come apart, rebuild the faces on the result, and — for
- * an extrude — raise a wall along the rim. What differs is only *which*
- * vertices are duplicated and whether walls go up.
+ * vertices that have to come apart, rebuild the faces on the result, and (for
+ * an extrude) raise a wall along the rim. What differs is only *which* vertices
+ * are duplicated and whether walls go up.
  */
 
 import {Domain} from './attrs.js'
@@ -49,8 +49,8 @@ export interface InsetOptions {
 export interface ExtrudeOptions {
   /**
    * How far to move the new vertices along the region's averaged face normal.
-   * Zero — the default — leaves them coincident for a transform to move, which
-   * is what the interactive tool does; a non-zero offset is what makes the
+   * Zero (the default) leaves them coincident for a transform to move, which is
+   * what the interactive tool does; a non-zero offset is what makes the
    * scripted, headless sequences of §8 possible.
    */
   offset?: number
@@ -335,9 +335,9 @@ function averageNormal(faces: readonly {normal: Vec3}[]): Vec3 {
 
 /**
  * Extrude `faces` as one region: the rim becomes walls, the faces are rebuilt
- * on fresh vertices, and the interior of the region comes along unduplicated.
- * A region with no rim — a closed surface with every face selected — moves
- * without gaining geometry, which is the answer the BREP toolmode gives too.
+ * on fresh vertices, and the interior of the region comes along unduplicated. A
+ * region with no rim (a closed surface with every face selected) moves without
+ * gaining geometry, which is the answer the BREP toolmode gives too.
  */
 export function extrudeFaceRegion(mesh: LeafMesh, faces: Iterable<number>, opts: ExtrudeOptions = {}): RegionResult {
   const snap = snapshotRegion(mesh, asRegion(mesh, faces))

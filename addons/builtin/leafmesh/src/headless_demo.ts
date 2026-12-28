@@ -5,11 +5,11 @@
  * hole ring, so the cube's hole is an opening in its surface and the tube is
  * what proves the ops handle a face that carries one.
  *
- * Every step runs through `ctx.toolstack.execTool`, so what is exercised is the
- * op — its selection reading, its undo snapshot, its invalidation — and not the
- * pure function underneath, which `tests/unit/leafmesh/` already covers. Modal
- * ops are run with `{modal: false}`, which is the seam `modeling_ops.ts`
- * documents for exactly this.
+ * Every step runs through `ctx.toolstack.execTool`, so what is exercised is the op
+ * (its selection reading, its undo snapshot, its invalidation) and not the pure
+ * function underneath, which `tests/unit/leafmesh/` already covers. Modal ops are
+ * run with `{modal: false}`, which is the seam `modeling_ops.ts` documents for
+ * exactly this.
  *
  * Drive it from the NW.js harness (documentation/native-electron-test-harness.md);
  * `--dump` is how an eval reports back, since renderer stdout does not reach the

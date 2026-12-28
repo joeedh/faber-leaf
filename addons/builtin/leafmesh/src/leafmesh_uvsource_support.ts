@@ -44,9 +44,9 @@ function makeSource(): IUVSource {
 
 /**
  * Give every face UVs of its own, so no two faces weld. What the coordinates
- * are does not matter — an unwrap overwrites them from the geometry — but which
- * corners share one decides the islands, and one island per face is what
- * LiteMesh's `markAllSeams` + `generateUVFromSeams` produces.
+ * are does not matter, because an unwrap overwrites them from the geometry.
+ * Which corners share a coordinate decides the islands, and one island per face
+ * is what LiteMesh's `markAllSeams` + `generateUVFromSeams` produces.
  */
 function chartPerFace(source: IUVSource, layer: number): void {
   const faces = source.listUVFaces(layer)

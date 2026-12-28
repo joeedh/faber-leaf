@@ -15,9 +15,10 @@ import {createHash} from 'node:crypto'
 import {homedir} from 'node:os'
 import {basename, join, resolve} from 'node:path'
 
-/** OS-appropriate base for app-scoped cache/profile data. The app name here is
- * a literal on purpose — this module is dependency-free and never reads the
- * manifest — so a `package.json` rename does NOT move it. Keep the two in sync. */
+/** OS-appropriate base for app-scoped cache/profile data. The app name here is a
+ * literal on purpose, because this module is dependency-free and never reads the
+ * manifest. A `package.json` rename therefore does NOT move it. Keep the two in
+ * sync. */
 function localAppBase() {
   if (process.platform === 'win32') {
     const local = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')

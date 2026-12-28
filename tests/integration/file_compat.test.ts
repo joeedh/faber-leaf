@@ -43,11 +43,11 @@
  *
  * Criteria 5, 6, 7 and 8 are asserted separately and deliberately: their failure
  * modes differ (crash on load, silent reference loss, throw on save, silent
- * mis-decode) and one combined "it round-trips" assertion would hide three of
- * them. Criterion 7's nstructjs-level half — a concrete `struct(T)` / `array(T)`
- * field of an unregistered class — lives in the submodule's own suite,
- * `vendor/nstructjs/tests/unknown_struct_field.test.ts`; §4.2a of the plan
- * records why it is unreachable from a `.wproj` today.
+ * mis-decode) and one combined "it round-trips" assertion would hide three of them.
+ * Criterion 7's nstructjs-level half (a concrete `struct(T)` / `array(T)` field of
+ * an unregistered class) lives in the submodule's own suite,
+ * `vendor/nstructjs/tests/unknown_struct_field.test.ts`; §4.2a of the plan records
+ * why it is unreachable from a `.wproj` today.
  *
  * Prerequisites (else self-skips, logged): a resolvable NW.js and the app bundle
  * (`pnpm build`). Backend-agnostic, so it runs once, in the wasm pass.
@@ -338,8 +338,8 @@ describeMaybe('cross-build .wproj compatibility (P10)', () => {
   })
 
   test('an addon survives being enabled and disabled repeatedly', () => {
-    // A class filed under two of AddonAPI's lists — every SceneObjectData is
-    // also a DataBlock — used to be unregistered twice, and the second throw
+    // A class filed under two of AddonAPI's lists (every SceneObjectData is
+    // also a DataBlock) used to be unregistered twice, and the second throw
     // aborted the teardown before it could undo the addon's registrations. The
     // second enable is the one that noticed, with "already registered".
     expect(partial.cycle).toEqual([

@@ -267,8 +267,8 @@ export interface ManifestResolution {
  * still throws: those are programming errors, not configuration states.
  * `optionalDependencies` order but never satisfy. See P14 §10.2 D2/D3.
  *
- * Order is a function of the manifest set alone — roots are visited in id
- * order — so it does not inherit `storage.list()`'s filesystem ordering.
+ * Roots are visited in id order, so the order is a function of the manifest set
+ * alone and does not inherit `storage.list()`'s filesystem ordering.
  */
 export function resolveManifests(manifests: IAddonManifest[]): ManifestResolution {
   const byId = new Map<string, IAddonManifest>()

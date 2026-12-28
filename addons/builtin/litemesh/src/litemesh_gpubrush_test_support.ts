@@ -184,7 +184,9 @@ async function gpuBrushTest(opts: TestOpts = {}): Promise<GpuBrushTestResult> {
     // --- CPU reference pass -------------------------------------------------
     FeatureFlags.set('sculptcore.gpu_brush', false)
     FeatureFlags.set('sculptcore.gpu_brush_verify', false)
-    await (await tester.runStroke(strokeOpts)).redrawPromise
+    await (
+      await tester.runStroke(strokeOpts)
+    ).redrawPromise
     const cpuCo = readGpuBuffer(mesh, 'position')
     await tester.undo()
     await (window as Window).redraw_viewport_p(true)
@@ -201,7 +203,9 @@ async function gpuBrushTest(opts: TestOpts = {}): Promise<GpuBrushTestResult> {
     if (opts.capture) {
       dbgSurface.capture(1)
     }
-    await (await tester.runStroke(strokeOpts)).redrawPromise
+    await (
+      await tester.runStroke(strokeOpts)
+    ).redrawPromise
     // Wait for the async finalization (final readback + endStep).
     await g.__gpuBrushCompletion
     const gpuCo = readGpuBuffer(mesh, 'position')
@@ -240,7 +244,9 @@ async function gpuBrushTest(opts: TestOpts = {}): Promise<GpuBrushTestResult> {
       const divBefore = g.DEBUG?.gpuBrush?.shadowDivergences ?? 0
       FeatureFlags.set('sculptcore.gpu_brush', false)
       FeatureFlags.set('sculptcore.gpu_brush_verify', true)
-      await (await tester.runStroke(strokeOpts)).redrawPromise
+      await (
+        await tester.runStroke(strokeOpts)
+      ).redrawPromise
       await g.__gpuBrushCompletion
       result.shadowDivergences = (g.DEBUG?.gpuBrush?.shadowDivergences ?? 0) - divBefore
       await tester.undo()
@@ -304,7 +310,9 @@ async function gpuBrushTest(opts: TestOpts = {}): Promise<GpuBrushTestResult> {
       const divBefore = g.DEBUG?.gpuBrush?.shadowDivergences ?? 0
       FeatureFlags.set('sculptcore.gpu_brush', false)
       FeatureFlags.set('sculptcore.gpu_brush_verify', true)
-      await (await tester.runStroke({...strokeOpts, sculptTool: SculptTools.GRAB})).redrawPromise
+      await (
+        await tester.runStroke({...strokeOpts, sculptTool: SculptTools.GRAB})
+      ).redrawPromise
       await g.__gpuBrushCompletion
       result.grabShadowDivergences = (g.DEBUG?.gpuBrush?.shadowDivergences ?? 0) - divBefore
       FeatureFlags.set('sculptcore.gpu_brush_verify', false)

@@ -57,9 +57,9 @@ const COMMON_PROP_NAMES = new Set(['strength', 'radius', 'spacing', 'planeoff', 
  * old TS `getchannel()` curve eval.
  *
  * Two prop families are bridged: the fixed common props (strength/radius/...,
- * int-keyed) and — when `wasmExec`/`brushType` are supplied — the active
- * kernel's scalar `uniform`s, enumerated from the C++ manifest (Wave 5). The
- * binding runtime can't pass a JS string into a `util::string` arg, so per-kernel
+ * int-keyed) and (when `wasmExec`/`brushType` are supplied) the active kernel's
+ * scalar `uniform`s, enumerated from the C++ manifest (Wave 5). The binding
+ * runtime can't pass a JS string into a `util::string` arg, so per-kernel
  * uniforms are addressed by their 0-based manifest index; C++ resolves the index
  * to the uniform name and routes through the same by-name dynamics API.
  */

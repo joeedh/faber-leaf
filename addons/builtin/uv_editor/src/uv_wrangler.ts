@@ -215,7 +215,7 @@ function edgeKey(a: number, b: number): number {
  * Build the welded graph for `layer`.
  *
  * Everything comes from bulk reads: rings decide adjacency, `getUVFans` decides
- * welding, and `getUVElementPositions` — optional on the contract — decides
+ * welding, and `getUVElementPositions` (optional on the contract) decides
  * whether 3D-aware solving is possible at all. Callers that need it check
  * {@link UVGraph.verts}'s `world` against a source that provides positions;
  * without them the graph is still well-formed, just flat.

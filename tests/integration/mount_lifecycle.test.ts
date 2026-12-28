@@ -14,8 +14,8 @@
  *     container, and a ToolOp run against one lands only in that one.
  *
  * Prerequisites (else self-skips, logged): a resolvable NW.js and the app
- * bundle (`build/entry_point.js`, `pnpm build`). Backend-agnostic — it never
- * touches sculptcore — so it runs once, in the default-backend pass.
+ * bundle (`build/entry_point.js`, `pnpm build`). It never touches sculptcore,
+ * so it is backend-agnostic and runs once, in the default-backend pass.
  */
 
 import {execFileSync} from 'node:child_process'

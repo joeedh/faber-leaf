@@ -65,8 +65,8 @@ import {PICK_RADIUS} from './pick_geom.js'
 import {deserializeLeafMesh, serializeLeafMesh} from './serialize.js'
 /**
  * Selection lives in an ordinary attribute layer, one per domain, created the
- * first time it is written. That keeps it out of `topo.ts` — selection is a
- * host concept — and the layer persists with every other column.
+ * first time it is written. Selection is a host concept, so this keeps it out
+ * of `topo.ts`, and the layer persists with every other column.
  */
 import {SELECT_ATTR} from './select_geom.js'
 import {LeafMesh} from './topo.js'

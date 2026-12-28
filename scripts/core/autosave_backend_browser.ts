@@ -3,10 +3,11 @@
  * can't write the user's chosen file silently across sessions, so backups go to
  * a durable per-origin store and are offered back on the next load.
  *
- * Prefers OPFS (`navigator.storage.getDirectory`) — persistent, no gesture,
- * async writes — and falls back to IndexedDB where OPFS is absent. Registers
- * itself via registerBrowserAutosaveBackend so getAutosaveBackend() picks it up
- * when no NW.js fs backend is available. Side-effect import only.
+ * Prefers OPFS (`navigator.storage.getDirectory`) and falls back to IndexedDB
+ * where OPFS is absent. OPFS is persistent, needs no gesture and writes
+ * asynchronously. Registers itself via registerBrowserAutosaveBackend so
+ * getAutosaveBackend() picks it up when no NW.js fs backend is available.
+ * Side-effect import only.
  */
 
 import {

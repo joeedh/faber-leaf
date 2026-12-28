@@ -218,11 +218,11 @@ export enum UVFlags {
  * The UV-editing surface, reached through the `core/uv_sources.ts` resolver
  * rather than a capability narrow — a source need not be the geometry object.
  *
- * A *UV element* is one (geometry element, layer) pair — a corner on a mesh
- * that stores UVs per corner, a vertex on one that stores them per vertex — and
- * its handle obeys the same rules as {@link ElementHandle}: opaque, and valid
- * only until {@link IUVSource.topoStamp} changes. Every accessor is bulk, for
- * the reason given in this file's header.
+ * A *UV element* is one (geometry element, layer) pair. The geometry element is
+ * a corner on a mesh that stores UVs per corner, and a vertex on one that
+ * stores them per vertex. A UV element's handle obeys the same rules as {@link
+ * ElementHandle}: opaque, and valid only until {@link IUVSource.topoStamp}
+ * changes. Every accessor is bulk, for the reason given in this file's header.
  */
 export interface IUVSource {
   /**
@@ -288,10 +288,10 @@ export interface IUVSource {
 
   /**
    * Optional: the 3D position of each UV element's owner, `3n` components for
-   * `n` handles. Only a projection needs it — `uveditor.project_uvs` multiplies
-   * these by a camera matrix — so a source with no positions behind it (a
-   * generated layout, a test double) simply omits it and the tool feature-
-   * detects, the same way it does for the solver.
+   * `n` handles. Only a projection needs it, because `uveditor.project_uvs`
+   * multiplies these by a camera matrix. A source with no positions behind it
+   * (a generated layout, a test double) simply omits it and the tool
+   * feature-detects, the same way it does for the solver.
    */
   getUVElementPositions?(layer: number, handles: ElementHandles, out?: Float32Array): Float32Array
 }
@@ -311,7 +311,7 @@ export type GeometryDataRef = object
  * Resolve a data instance's kind id: `dataDefine().dataKind`, falling back to a
  * lowercased `dataDefine().name`, cached on the constructor.
  *
- * It lives in this module — which imports nothing — so that both the registry
+ * It lives in this module, which imports nothing, so that both the registry
  * (`core/data_kinds.ts`) and the base class (`SceneObjectData.dataKindOf`) can
  * call the one copy. Either of those importing the other closes a cycle, and two
  * copies of the rule would eventually disagree.

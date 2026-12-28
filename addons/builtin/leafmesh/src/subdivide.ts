@@ -372,8 +372,8 @@ function quadSplit(mesh: LeafMesh, f: number, mids: ReadonlySet<number>, out: Su
 
 /**
  * Split each face into one quad per corner, around a new centre vertex. A face
- * with a hole is refused — its centre would have to be somewhere the face is
- * not — and comes back in `skipped` for the caller to subdivide by ring.
+ * with a hole is refused, because its centre would have to be somewhere the
+ * face is not. It comes back in `skipped` for the caller to subdivide by ring.
  */
 export function subdivideFaces(mesh: LeafMesh, faces: Iterable<number>): SubdivideResult {
   const out: SubdivideResult = {verts: [], faces: [], skipped: []}

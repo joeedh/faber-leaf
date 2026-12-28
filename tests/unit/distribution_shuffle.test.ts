@@ -8,8 +8,8 @@
  * this be a unit test at all: `addon.ts` itself pulls path.ux and the shader
  * stack in at module load (see tests/unit/addon_registries.test.ts).
  *
- * The fixture is not a straight line — it carries an optional dependency, a
- * diamond, and an addon whose required dependency is absent — because a shuffle
+ * The fixture is not a straight line (it carries an optional dependency, a
+ * diamond, and an addon whose required dependency is absent), because a shuffle
  * test over a trivially-ordered set proves nothing.
  */
 

@@ -64,8 +64,8 @@ const UNAVAILABLE_STUB = './scripts/addon/unavailable_builtin.ts'
 /**
  * `@builtin/<id>` — an in-bundle builtin's entry module, as a distribution
  * manifest imports it. It points at the stub when the addon is not in this
- * build, so the manifest still compiles while the addon's own sources — which
- * import an engine that is not here — leave the program.
+ * build, so the manifest still compiles while the addon's own sources (which
+ * import an engine that is not here) leave the program.
  */
 function discoverBuiltinEntries(builtins) {
   const paths = {}

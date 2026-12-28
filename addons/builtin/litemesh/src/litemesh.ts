@@ -977,9 +977,9 @@ export class LiteMesh extends SceneObjectData {
     this._initSpatial()
     this._data = undefined
 
-    // Multires stack (X4 stage 3): rebuild the refinement from the cage —
-    // topology-compatible by construction — then restore the saved grids
-    // store + re-attach the saved level (the delete-op undo pattern).
+    // Multires stack (X4 stage 3): rebuild the refinement from the cage
+    // (topology-compatible by construction), then restore the saved grids store
+    // + re-attach the saved level (the delete-op undo pattern).
     const mrLevels = (this._mrLevels as number | undefined) ?? 0
     const mrBytes = this._mrData ? new Uint8Array(this._mrData) : undefined
     if (mrLevels > 0 && mrBytes?.length && this.multiresEnable(mrLevels)) {
@@ -1177,9 +1177,9 @@ export class LiteMesh extends SceneObjectData {
   }
 
   /** Refresh tree-derived GPU state after the C++ SpatialTree rebuilt in place
-   * (reorder exec/undo/redo). Unlike _rebuildSpatial the tree handle is unchanged
-   * — C++ already rebuilt its nodes + drawBatch — so we only re-fetch the batches
-   * and invalidate the pipeline/binding caches keyed on the old drawBatch pointer. */
+   * (reorder exec/undo/redo). Unlike _rebuildSpatial the tree handle is unchanged and
+   * C++ already rebuilt its nodes + drawBatch, so we only re-fetch the batches and
+   * invalidate the pipeline/binding caches keyed on the old drawBatch pointer. */
   refreshAfterReorder(): void {
     if (this.treeBatch) {
       this.wasm.gpu.destroyBatch(this.treeBatch, true, true)
@@ -3648,7 +3648,7 @@ export class LiteMesh extends SceneObjectData {
     this._hasMaterialDrawShader = !!wgsl && wgsl.length > 0
 
     // The C++ ShaderDef is rebuilt in place (same `&drawShader` pointer), so the
-    // executor's pipeline cache — keyed on that stable pointer — would keep the
+    // executor's pipeline cache (keyed on that stable pointer) would keep the
     // pipeline compiled from the old WGSL. Drop both cache layers so the next
     // dispatch rebuilds the pipeline (and its reflected bindings) from the new
     // source. Material edits are rare, so the rebuild cost is irrelevant.

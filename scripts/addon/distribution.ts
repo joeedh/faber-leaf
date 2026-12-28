@@ -12,7 +12,7 @@
  * See documentation/plans/2026-08-15-0420-w5-distributions.md §3.
  *
  * The addon list is an **allow-list**: a first-party addon the distribution
- * omits is never loaded at all — no module import, no record — the same state
+ * omits is never loaded at all (no module import, no record). That is the state
  * `force_disable.ts` produces, so `api.has(id)` is correct by construction.
  * Third-party addons the user installed are not filtered; they were an explicit
  * user choice, not a shipping decision.

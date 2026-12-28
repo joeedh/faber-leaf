@@ -3,7 +3,7 @@
  * unshared triangle-corner arrays a vertex pipeline wants.
  *
  * Unshared corners, not indexed vertices, because an attribute layer may live
- * on any domain — a UV on a corner, a material index on a face — and a shared
+ * on any domain (a UV on a corner, a material index on a face), and a shared
  * vertex cannot carry two different values of one. Three vertices per triangle
  * costs memory and buys one gather routine that works for every domain.
  *

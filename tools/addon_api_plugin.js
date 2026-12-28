@@ -93,13 +93,13 @@ export function addonApiPlugin(repoRoot) {
 }
 
 /**
- * The generated `__pick(name)` / `__missing(name)` helpers. `__pick` returns
- * the upstream addon's value when it supplies one, and otherwise a sentinel
- * that throws the moment anyone calls it, constructs it, or reads a property
- * off it, naming the addon and the symbol. A handful of probes JavaScript
- * itself performs — thenable checks, `String(x)`, devtools inspection — answer
- * `undefined` rather than throwing, so merely holding the value stays safe.
- * See P14 §10.2 D6.
+ * The generated `__pick(name)` / `__missing(name)` helpers. When the upstream
+ * addon supplies a value, `__pick` returns it. When it does not, `__pick`
+ * returns a sentinel that throws the moment anyone calls it, constructs it, or
+ * reads a property off it, naming the addon and the symbol. A handful of probes
+ * JavaScript itself performs (thenable checks, `String(x)`, devtools
+ * inspection) answer `undefined` rather than throwing, so merely holding the
+ * value stays safe. See P14 §10.2 D6.
  *
  * @param {string} id
  * @returns {string[]} source lines

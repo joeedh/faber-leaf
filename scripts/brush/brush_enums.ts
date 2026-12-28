@@ -71,8 +71,8 @@ interface Vec3Like {
 /**
  * Pick the plane-projection normal for a dab: in VIEW mode plane brushes
  * project onto a viewport-facing plane (-viewVec, normalized, so planeSide
- * semantics match the surface-normal convention); otherwise — SURFACE mode or
- * a non-plane tool — the surface normal at the brush center is used as-is.
+ * semantics match the surface-normal convention); otherwise (SURFACE mode or a
+ * non-plane tool) the surface normal at the brush center is used as-is.
  */
 export function resolvePlaneDabNormal<T extends Vec3Like>(
   tool: SculptTools,

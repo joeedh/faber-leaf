@@ -1,6 +1,6 @@
 /**
  * Dependency-free frustum intersection predicates used by viewport
- * `castScreenRect` (box select). Kept in their own module — with zero imports —
+ * `castScreenRect` (box select). Kept in their own module (with zero imports)
  * so they can be unit-tested in isolation (importing isect.ts drags in
  * vectormath/three/path.ux, which the jsdom test harness can't load).
  *

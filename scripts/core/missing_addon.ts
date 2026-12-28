@@ -379,8 +379,8 @@ function registerMissingStructGlobally(clsname: string, fileSchema: FileSchema):
 
 /**
  * Preserve the *file's* schema for every struct this build does not know, so the
- * next `write_scripts()` re-emits them and a later load — with the owning addon
- * back — can still read the bytes `MissingDataBlock` kept. Without this the
+ * next `write_scripts()` re-emits them and a later load (with the owning addon
+ * back) can still read the bytes `MissingDataBlock` kept. Without this the
  * placeholder's payload survives a save while the addon is off, but the schema
  * needed to interpret it does not, and the next load dies on
  * `this.structs[cls.structName]`.

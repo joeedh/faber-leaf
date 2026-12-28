@@ -734,8 +734,8 @@ export abstract class UVCoordOpBase<
 // ---------------------------------------------------------------------------
 
 /**
- * Project element positions through a matrix — the camera's by default — and
- * fit the result to the unit square.
+ * Project element positions through a matrix (the camera's by default) and fit
+ * the result to the unit square.
  *
  * `getUVElementPositions` is optional on the contract, so a source with no
  * geometry behind it (a generated layout, the test double) makes this a no-op

@@ -436,8 +436,9 @@ export class AddonAPI<T> {
 
   /**
    * Register a path.ux custom element. `UIBase.register` is idempotent and
-   * `UIBase.unregister` is a documented no-op — the platform's custom-element
-   * registry is append-only — so re-enabling an addon reuses the same tag.
+   * `UIBase.unregister` is a documented no-op, because the platform's
+   * custom-element registry is append-only. Re-enabling an addon therefore
+   * reuses the same tag.
    */
   registerUIElement(cls: IUIBaseConstructor): void {
     UIBase.register(cls)

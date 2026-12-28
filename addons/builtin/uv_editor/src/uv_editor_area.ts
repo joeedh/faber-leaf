@@ -72,10 +72,9 @@ const _tmp5 = new Vector2()
 /**
  * A UV layout editor for whatever the active object's data resolves to.
  *
- * Screen math is in CSS pixels throughout — the backing store is scaled by DPI
- * once, at the top of `draw` — because `VelPanPanOp` works in CSS pixels too,
- * and a pan that tracked the cursor at one DPI but not another is the bug that
- * convention avoids.
+ * Screen math is in CSS pixels throughout, because `VelPanPanOp` works in CSS
+ * pixels too. Mixing units would make a pan track the cursor at one DPI and not
+ * at another. The backing store is scaled by DPI once, at the top of `draw`.
  */
 export class UVEditor extends Editor {
   static STRUCT = nstructjs.inlineRegister(

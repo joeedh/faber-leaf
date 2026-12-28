@@ -740,7 +740,8 @@ describeRun('a stroke whose brush shares the backface culling of the toolmode', 
   test('culls as the toolmode says', () => {
     expect(r.culls.culled).toBe(true)
     expect(r.culls['not culled']).toBe(false)
-    // the brush covers the whole sphere, and only half of it faces the view
+    // the brush covers the whole sphere, and only half of the sphere faces the
+    // view
     expect(r.moved.culled).toBeGreaterThan(0)
     expect(r.moved.culled).toBeLessThan(r.moved['not culled'] * 0.6)
   })
