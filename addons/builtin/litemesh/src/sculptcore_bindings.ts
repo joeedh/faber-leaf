@@ -451,7 +451,6 @@ export function builSculptcoreBrush({
   mesh,
   nonAccum = false,
   strokeGen = 0,
-  cullBackfaces,
 }: {
   wasm: IWasmInterface
   brush: SculptBrush
@@ -465,10 +464,6 @@ export function builSculptcoreBrush({
    * global) brushes, which are never accumulable. */
   nonAccum?: boolean
   strokeGen?: number
-  /** Backface culling in force for this stroke, already resolved through
-   * BrushFlags.SHARED_CULL_BACKFACES by the tool mode. Omitted = use the
-   * brush's own CULL_BACKFACES flag. */
-  cullBackfaces?: boolean
 }) {
   let freshBrush = false
   if (wasmBrush === undefined) {
@@ -510,7 +505,8 @@ export function builSculptcoreBrush({
   // (automask.h). The angles are degrees in TS, radians in the engine; viewDir
   // itself is set per dab by the caller.
   wasmBrush.automask_view_normal = !!(brush.flag & BrushFlags.AUTOMASK_VIEW_NORMAL)
-  wasmBrush.cull_backfaces = cullBackfaces ?? !!(brush.flag & BrushFlags.CULL_BACKFACES)
+  // A stroke has resolved SHARED_CULL_BACKFACES into its brush by now.
+  wasmBrush.cull_backfaces = !!(brush.flag & BrushFlags.CULL_BACKFACES)
   wasmBrush.view_normal_limit = brush.viewNormalLimit * (Math.PI / 180)
   wasmBrush.view_normal_falloff = brush.viewNormalFalloff * (Math.PI / 180)
   wasmBrush.cavity_use_curve = !!(brush.flag & BrushFlags.AUTOMASK_CAVITY_CURVE)

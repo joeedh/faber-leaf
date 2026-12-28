@@ -196,6 +196,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
 
   undoPre(ctx: ToolContext) {
     super.undoPre(ctx)
+    this.pinCullBackfaces(ctx)
     this.interactive = false
     this.logStepId = -1
     this.strokeGroupId = undefined
@@ -282,15 +283,20 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
     }
   }
 
-  /** Backface culling in force: the tool mode's scene-wide toggle when the brush
-   * defers to it (BrushFlags.SHARED_CULL_BACKFACES), else the brush's own flag.
-   * Falls back to the brush alone when replayed without a sculptcore toolmode. */
-  resolveCullBackfaces(ctx: ToolContext, brush: SculptBrush): boolean {
-    const toolmode = ctx.toolmode as SculptCorePaintMode | undefined
-    if (toolmode?.resolveCullBackfaces) {
-      return toolmode.resolveCullBackfaces(brush)
+  /** Writes the backface culling that the brush shares with the tool mode into the
+   * op's own copy of the brush, so that the stroke keeps it when it runs again. */
+  private pinCullBackfaces(ctx: ToolContext): void {
+    const brush = this.inputs.brush.getValue()
+    const toolmode = ctx.toolmode as Partial<SculptCorePaintMode> | undefined
+    if (!(brush.flag & BrushFlags.SHARED_CULL_BACKFACES) || !toolmode?.resolveCullBackfaces) {
+      return
     }
-    return !!(brush.flag & BrushFlags.CULL_BACKFACES)
+
+    const cull = toolmode.resolveCullBackfaces(brush)
+    brush.flag &= ~(BrushFlags.SHARED_CULL_BACKFACES | BrushFlags.CULL_BACKFACES)
+    if (cull) {
+      brush.flag |= BrushFlags.CULL_BACKFACES
+    }
   }
 
   getBrush(ctx: ToolContext, ps: PaintSample): IGetBrushRet {
@@ -307,8 +313,7 @@ export class SculptPaintOp extends StrokeDriverOp<{}, {}> {
       wasmBrush: this.wasmBrush,
       wasmExec : this.executor,
       nonAccum,
-      strokeGen    : this.curStrokeGen,
-      cullBackfaces: this.resolveCullBackfaces(ctx, brush),
+      strokeGen: this.curStrokeGen,
     })
 
     this.wasmBrush = result.wasmBrush
