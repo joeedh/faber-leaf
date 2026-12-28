@@ -174,9 +174,10 @@ maybe.each(backendTable(backends))('sculptcore brush behavior (%s)', (backend) =
   test('draw-sharp displacement stays bounded (no explosion)', () => {
     expect(r.sharp?.invalid).toBeUndefined()
     expect(r.sharp!.movedCount).toBeGreaterThan(0)
-    // Regression for the absolute-step explosion: three dabs of tangential
-    // pull must stay well inside the brush radius.
-    expect(r.sharp!.maxDisp).toBeLessThan(r.radius!)
+    // Three dabs, each pushing up to half a radius along the normal. The kernel
+    // writes `co` twice, so a write that re-adds the stroke so far shows up here
+    // as a displacement that doubles with every dab.
+    expect(r.sharp!.maxDisp).toBeLessThan(r.radius! * 1.6)
   })
 
   test('saturated mask gates a subsequent DRAW', () => {

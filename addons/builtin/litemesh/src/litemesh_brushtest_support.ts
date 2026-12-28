@@ -50,7 +50,7 @@ interface BrushTestResult {
   drawForward?: StrokeMetrics
   /** Inverted DRAW at -Z: meanAlongNormal must be < 0 (digs inward). */
   drawInverted?: StrokeMetrics
-  /** SHARP at +X: maxDisp must stay well under the brush radius. */
+  /** Three SHARP dabs at +X: maxDisp must stay near half a radius per dab. */
   sharp?: StrokeMetrics
   /** DRAW at -X after saturating mask there: movedCount/maxDisp ≈ 0. */
   drawMasked?: StrokeMetrics
@@ -469,8 +469,8 @@ async function brushTest(): Promise<BrushTestResult> {
       invert  : true,
     })
 
-    // SHARP at +X — regression for the absolute-step explosion: displacement
-    // must stay well under the brush radius.
+    // SHARP at +X: each dab may add up to half a radius along the normal, so
+    // three of them must stay near 1.5 radii.
     result.sharp = strokeAndMeasure(mesh, need(SculptTools.SHARP), SculptTools.SHARP, [R, 0, 0], [1, 0, 0], radius, {
       strength: 1,
       dabs    : 3,
