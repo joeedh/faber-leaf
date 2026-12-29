@@ -80,11 +80,7 @@ const EVAL = `(async () => {
     ctx().scene.switchToolMode('sculptcore')
     _sculptcoreStrokeTester.frameMeshInCamera()
 
-    await run('strokes', [dyntopoStroke(0.45), dyntopoStroke(0.55)])
-    // the first undo of a stroke over an older one is slightly off, also without a reload
-    for (const step of [undo, undo, redo, redo]) {
-      await step()
-    }
+    await run('strokes', [dyntopoStroke(0.45), dyntopoStroke(0.55), undo, undo, redo, redo])
     await run('strokes, reload', [undoReloaded, undoReloaded, redoReloaded, redoReloaded])
     await run('light', [addLight, undo, undo, undo, redo, redo])
     await run('symmetrize', [symmetrize, undo, undo, undo, redo, redo])
@@ -213,6 +209,7 @@ describeRun.each(backendTable(backends))('undo across a reload of the scene (%s)
   test('strokes that change the topology undo and redo', () => {
     const [start, first, second] = result.runs['strokes']
     expect(new Set([start[0], first[0], second[0]]).size).toBe(3)
+    expectStates('strokes', [start, first, second, first, start, first, second])
     expectStates('strokes, reload', [second, first, start, first, second])
   })
 
