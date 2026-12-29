@@ -1,5 +1,6 @@
 /**
- * Turning an addon on or off with a project open, through the checkbox in the settings.
+ * Turning an addon on or off with a project open, through the checkbox in the settings,
+ * and installing or uninstalling one through the buttons there.
  * The data of the addon becomes a placeholder and comes back, the project can be saved in
  * both states, and older undo steps still work.
  *
@@ -381,5 +382,243 @@ describeBackends.each(backendTable(backends))('older strokes after an addon was 
     expect(r.redone[1]).toBeCloseTo(second, 6)
     expect(Math.abs(r.newStroke[0] - second)).toBeGreaterThan(1e-3)
     expect(r.newStroke[1]).toBeCloseTo(second, 6)
+  }, 130000)
+})
+
+/** An addon with one block type. The versions store its fields in a different order. */
+function probeAddonSource(version: number): string {
+  const fields = version === 1 ? 'value : int;' : 'extra : int; value : int;'
+  return `
+    const {DataBlock} = globalThis._framework.api
+    const {nstructjs} = globalThis._framework.pathux
+    export class ProbeData extends DataBlock {
+      constructor() {
+        super()
+        this.value = 0
+        this.extra = 5
+      }
+      static blockDefine() {
+        return {typeName: 'probe', defaultName: 'Probe', uiName: 'Probe', flag: 0, icon: -1}
+      }
+      static STRUCT = nstructjs.inlineRegister(this, 'probe.ProbeData { ${fields} }')
+    }
+    export const addonDefine = {name: 'Probe', version: ${version}}
+    export function register(api) {
+      api.exportNamespace('probe', {ProbeData, version: ${version}})
+      api.register(ProbeData)
+      api.registerUndoStorage(() => { globalThis.probeCleared = (globalThis.probeCleared ?? 0) + 1 }, 'probe')
+    }
+    export function unregister() {}
+    export function handleArgv(api, argv) { globalThis.probeArgv = argv }
+    export function validArgv(api, argv) { return argv.includes('--probe') }
+  `
+}
+
+/** Base64 of the zip that a user would pick. */
+async function probeZip(version: number): Promise<string> {
+  await import(Path.join(REPO_ROOT, 'scripts/extern/jszip/jszip.js'))
+  const {JSZip} = globalThis as unknown as {
+    JSZip: new () => {file(name: string, data: string): void; generateAsync(options: {type: 'base64'}): Promise<string>}
+  }
+  const zip = new JSZip()
+  const manifest = {id: 'probe', name: 'Probe', version: `${version}.0.0`, entry: 'main.js', buildMode: 'prebuilt'}
+  zip.file('manifest.json', JSON.stringify(manifest))
+  zip.file('main.js', probeAddonSource(version))
+  return zip.generateAsync({type: 'base64'})
+}
+
+/** Uses the buttons of the settings. Needs PRELUDE. */
+const INSTALL_PRELUDE = `
+  const questions = []
+  window.confirm = (question) => { questions.push(question); return true }
+  // the real one opens a dialog on the desktop
+  let pickers = 0
+  HTMLInputElement.prototype.showPicker = HTMLInputElement.prototype.click = function () { pickers++ }
+  let rebuilt = 0
+  const press = async (label, index = 0) => {
+    const con = document.createElement('container-x')
+    con.ctx = state.ctx
+    state.screen.sareas[0].area.shadow.appendChild(con)
+    con.checkInit()
+    state.settings.syncAddonList()
+    customElements.get('settings-editor-x').buildAddonsSettings(con, () => { rebuilt++ })
+    const find = (node) => {
+      if (node.tagName?.startsWith('BUTTON') && node.getAttribute('name')?.startsWith(label)) return [node]
+      return [...(node.shadowRoot?.childNodes ?? node.shadow?.childNodes ?? []), ...node.childNodes].flatMap(find)
+    }
+    const button = find(con)[index]
+    if (!button) throw new Error('no button ' + label)
+    const before = rebuilt
+    button.onclick()
+    con.remove()
+    return async () => {
+      for (let i = 0; i < 200 && rebuilt === before; i++) await sleep(25)
+      if (rebuilt === before) throw new Error(label + ' did not finish: ' + alerts.join())
+    }
+  }
+  const install = async (zip) => {
+    const done = await press('Install')
+    const input = document.querySelector('input[type=file]')
+    const files = new DataTransfer()
+    files.items.add(new File([Uint8Array.from(atob(zip), (c) => c.charCodeAt(0))], 'probe.zip'))
+    input.files = files.files
+    input.dispatchEvent(new Event('change'))
+    await done()
+    if (pickers === 0) throw new Error('the install button did not open a file picker')
+    if (alerts.length > 0) throw new Error(alerts.join())
+  }
+  const uninstall = async () => {
+    // the fixtures of other tests can be in the list too, each with a button
+    const removable = _addons.addons.filter((rec) => rec.manifest && !rec.builtin)
+    const done = await press('Uninstall', removable.findIndex((rec) => rec.manifest.id === 'probe'))
+    await done()
+  }
+  const probe = () => _addons.getAddonAPI('probe').exports.probe
+  const addProbe = () => {
+    const data = new (probe().ProbeData)()
+    data.name = 'ProbeTest'
+    data.value = 7
+    state.datalib.add(data)
+  }
+  const lookProbe = () => {
+    save()
+    const {constructor, value, extra} = state.datalib.get('ProbeTest')
+    return {cls: constructor.name, value, extra}
+  }
+  const steps = () => [...stack()].map((tool) => tool.constructor.tooldef().toolpath)
+`
+
+describeOnce('installing and uninstalling an addon', () => {
+  test('its data becomes a placeholder, and a later version of the addon reads it', async () => {
+    const r = run<{
+      looks: unknown[]
+      steps: string[][]
+      listed: boolean[]
+      cleared: number
+      alerts: string[]
+      questions: string[]
+      flag: boolean
+      version: number
+    }>(`
+      ${INSTALL_PRELUDE}
+      await install('${await probeZip(1)}')
+      r.listed = [_addons.isEnabled('probe')]
+      addProbe()
+      r.looks = [lookProbe()]
+      await state.ctx.api.execTool(state.ctx, 'material.new()')
+      r.steps = [steps()]
+
+      await uninstall()
+      r.listed.push(_addons.idmap.has('probe'), (await _addons.storage.list()).includes('probe'))
+      r.looks.push(lookProbe())
+      r.steps.push(steps())
+      r.cleared = globalThis.probeCleared
+
+      await install('${await probeZip(2)}')
+      r.version = probe().version
+      r.looks.push(lookProbe())
+      r.flag = state.settings.addonSettings.probe.enabled
+      r.alerts = alerts
+      r.questions = questions
+    `)
+    expect(r.error).toBeUndefined()
+    expect(r.alerts).toEqual([])
+    expect(r.listed).toEqual([true, false, false])
+    expect(r.looks).toEqual([
+      {cls: 'ProbeData', value: 7, extra: 5},
+      {cls: 'MissingDataBlock'},
+      {cls: 'ProbeData', value: 7, extra: 5},
+    ])
+    expect(r.steps[0]).toEqual(['material.new'])
+    expect(r.steps[1]).toEqual(['app.__load_file'])
+    expect(r.cleared).toBe(1)
+    expect(r.questions).toEqual([expect.stringMatching(/"Probe".*undo history/)])
+    expect(r.version).toBe(2)
+    expect(r.flag).toBe(true)
+  }, 130000)
+
+  test('an addon that is off can be uninstalled, and undo does not look for it', async () => {
+    const r = run<{had: string[]; steps: string[]; look: unknown; after: unknown; flag: boolean; alerts: string[]}>(`
+      ${INSTALL_PRELUDE}
+      await install('${await probeZip(1)}')
+      addProbe()
+      await toggle('probe', false)
+      r.had = steps()
+      await uninstall()
+      r.steps = steps()
+      await stack().undo().catch(() => {})
+      r.look = lookProbe()
+      await install('${await probeZip(1)}')
+      r.after = lookProbe()
+      r.flag = state.settings.addonSettings.probe.enabled
+      r.alerts = alerts
+    `)
+    expect(r.error).toBeUndefined()
+    expect(r.had).toHaveLength(1)
+    expect(r.had).not.toContain('app.__load_file')
+    expect(r.steps).toEqual(['app.__load_file'])
+    expect(r.look).toEqual({cls: 'MissingDataBlock'})
+    expect(r.after).toEqual({cls: 'ProbeData', value: 7, extra: 5})
+    expect(r.flag).toBe(true)
+    expect(r.alerts).toEqual([])
+  }, 130000)
+
+  test('an addon that is needed for the command line is turned on', async () => {
+    const r = run<{enabled: boolean; look: unknown; argv: string[]; steps: string[]}>(`
+      ${INSTALL_PRELUDE}
+      await install('${await probeZip(1)}')
+      addProbe()
+      await toggle('probe', false)
+      const mod = await import(new URL('../build/entry_point.js', document.baseURI).href)
+      // the array that getAppArgv returns, without what the test harness would run again
+      const own = state.arguments.splice(0, Infinity, '--probe')
+      await mod.handleNodeArguments()
+      r.enabled = _addons.isEnabled('probe')
+      r.look = lookProbe()
+      r.argv = [...globalThis.probeArgv]
+      state.arguments.splice(0, 1, ...own)
+      r.steps = steps()
+    `)
+    expect(r.error).toBeUndefined()
+    expect(r.enabled).toBe(true)
+    expect(r.look).toEqual({cls: 'ProbeData', value: 7, extra: 5})
+    expect(r.argv).toEqual(['--probe'])
+    expect(r.steps).toEqual(['app.__load_file'])
+  }, 130000)
+})
+
+describeOnce('mounting a second app instance', () => {
+  test('it leaves the addons and the open project as they are', () => {
+    const storage = tempDir()
+    const settings = JSON.stringify(Path.join(storage, 'settings.json'))
+    const r = run<{looks: Look[]; steps: number[]; stored: boolean; second: boolean}>(
+      `
+      const fs = require('fs')
+      await toggle('leafmesh', true)
+      addLeafMesh()
+      r.looks = [look('leafmesh')]
+      r.steps = [stack().length]
+
+      const json = JSON.parse(fs.readFileSync(${settings}, 'utf-8'))
+      json.addonSettings.leafmesh.enabled = false
+      fs.writeFileSync(${settings}, JSON.stringify(json))
+
+      const mod = await import(new URL('../build/entry_point.js', document.baseURI).href)
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const second = (await mod.mountFaberLeaf(host, {activate: false})).state
+      r.looks.push(look('leafmesh'))
+      r.steps.push(stack().length)
+      r.second = second.settings.addonSettings.leafmesh.enabled
+      second.settings.save()
+      r.stored = JSON.parse(fs.readFileSync(${settings}, 'utf-8')).addonSettings.leafmesh.enabled
+    `,
+      storage
+    )
+    expect(r.error).toBeUndefined()
+    expect(r.looks).toEqual([ON, ON])
+    expect(r.steps[1]).toBe(r.steps[0])
+    expect(r.second).toBe(true)
+    expect(r.stored).toBe(false)
   }, 130000)
 })

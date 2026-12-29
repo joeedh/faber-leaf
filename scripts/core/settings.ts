@@ -7,7 +7,7 @@ import {getAppStorage} from './app_storage'
 import {APP_KEY_NAME} from './const'
 import {registerSyncTarget, noteLocalWrite} from './storage_sync'
 import {FeatureFlags, FeatureFlagManager} from './feature-flag'
-import {getAppState, peekAppState} from './app_instance'
+import {getAppState, listAppInstances, peekAppState} from './app_instance'
 
 import '../util/polyfill.d.ts'
 import {StructReader} from '../path.ux/scripts/util/nstructjs.js'
@@ -442,6 +442,14 @@ AppSettings {
     }
 
     this.syncAddonList()
+
+    // Another instance on this page has a project open, which a change would reload.
+    // Like syncFromDisk, this leaves the addons and the stored flags as they are.
+    if (listAppInstances().some((state) => state.screen !== undefined)) {
+      this.syncEnabledFlags()
+      this._baseline = this.snapshot()
+      return
+    }
 
     // Pass 1: enable everything the user wants enabled (pulls deps on
     // transitively, regardless of a dep's own persisted flag).

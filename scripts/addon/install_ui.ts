@@ -12,13 +12,15 @@
  * NW.js renderer, jsdom-with-DOM-stubs).
  */
 
-import addonManager from './addon.js'
+import addonManager, {type AddonOpResult} from './addon.js'
+import {loadInstalledAddons} from '../core/addon_toggle'
 import {AddonInstallError, installFromBlob} from './install.js'
 import type {IAddonManifest} from './manifest.js'
 
 export interface IPickResult {
   manifest: IAddonManifest
-  reloaded: boolean
+  /** Whether the addon could also be loaded, now that it is installed. */
+  loaded: AddonOpResult
 }
 
 /**
@@ -40,10 +42,7 @@ export async function pickAndInstallAddon(): Promise<IPickResult | undefined> {
   const buf = await file.arrayBuffer()
   const manifest = await installFromBlob(buf, addonManager.storage)
 
-  // Load the just-installed addon. Rolling the whole list keeps us simple at
-  // the cost of being a tiny bit chatty when many addons are installed.
-  await addonManager.loadInstalledAddons()
-  return {manifest, reloaded: true}
+  return {manifest, loaded: await loadInstalledAddons()}
 }
 
 function pickZipFile(): Promise<File | undefined> {

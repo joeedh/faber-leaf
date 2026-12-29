@@ -147,6 +147,23 @@ Three sources, unioned and read once per session
 `setForceDisabledIds(ids)` overrides the detected set for tests and for a host
 that decides its own distribution; `undefined` restores detection.
 
+## Changing addons while a project is open
+
+`addonManager.enable`, `disable` and `uninstall` do not touch an open project, so they are for use before one
+exists. With a project open, use the functions in `scripts/core/addon_toggle.ts`:
+
+| Function | Use |
+| --- | --- |
+| `setAddonEnabled(id, enabled)` | Turns an addon on or off. Call it from a tool that can be undone, or pass `{undoable: false}`. |
+| `loadInstalledAddons()` | Loads the addons that were installed since the last call, and turns them on. |
+| `uninstallAddon(id)` | Turns an installed addon off and removes it. It clears the undo history. |
+
+- They save each open project in memory, change the addon and load the copy again.
+- Data of an addon that is off becomes placeholders. It is saved with the project and comes back with the addon.
+- If the project cannot be loaded after the change, the change is reverted.
+- They return `{ok, message}`. `setAddonEnabled` returns a promise of it if the addon has to load something first.
+- A second app instance that is mounted on the page leaves the addons as they are.
+
 ## Not in this build
 
 An in-bundle builtin can depend on something that is not always installed — a

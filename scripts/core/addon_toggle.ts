@@ -1,5 +1,5 @@
 /**
- * Turns an addon on or off while a project is open.
+ * Turns an addon on or off, installs it or uninstalls it while a project is open.
  *
  * The project is saved in memory, the addon is changed, and the copy is loaded.
  * Loading reads each object as its own class or as a placeholder, depending on
@@ -14,6 +14,7 @@ import {hasPendingBootTasks, runBootTasks} from './boot_tasks'
 import {RootLoadFileOp} from './gen_default_file'
 import {BlockTypes, Library, type DataBlock} from './lib_api'
 import {MissingDataBlock, putBackStandInStructs, takeStandInStructs, type StandInStruct} from './missing_addon'
+import {clearUndoStorage} from './undo_storage'
 
 /** One app instance's project, kept while an addon is changed. */
 interface OpenProject {
@@ -250,28 +251,104 @@ function loadProjects(
   }
 }
 
+function openStates(): AppStateGlobal[] {
+  return listAppInstances().filter((state) => state.screen !== undefined)
+}
+
+function saveProjects(states: readonly AppStateGlobal[], problem: string): OpenProject[] | AddonOpResult {
+  try {
+    return states.map(saveProject)
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Could not save the project before changing an addon', error)
+    const message = `${problem}, because the project could not be saved: ${errorText(error)}`
+    return {ok: false, reason: 'save-failed', error, message}
+  }
+}
+
+/** Waits until no tool runs in any of the instances. */
+async function waitForTools(states: readonly AppStateGlobal[]): Promise<void> {
+  while (states.some(({toolstack}) => toolstack.locked || toolstack.lockQueueLength > 0)) {
+    await Promise.all(states.map(({toolstack}) => toolstack.idle()))
+  }
+}
+
+/** Runs `run` while the projects can be neither edited nor saved, and no other addon can be changed. */
+async function whileLocked<T>(states: readonly AppStateGlobal[], run: () => Promise<T>): Promise<T> {
+  changing = true
+  const unlock = lockProjects(states)
+  try {
+    return await run()
+  } finally {
+    unlock()
+    changing = false
+  }
+}
+
+interface AddonChange {
+  projects: OpenProject[]
+  /** The addons that were on before the change. */
+  before: ReadonlySet<string>
+  standIns: StandInStruct[]
+  enabled: boolean
+  /** The instance whose undo history is kept. */
+  keepHistory?: AppStateGlobal
+}
+
+/** Loads the projects after the addon manager has made the change, if that makes a difference to them. */
+function finishChange(change: AddonChange, result: AddonOpResult): AddonOpResult {
+  const {projects, before, standIns, enabled, keepHistory} = change
+  try {
+    if (enabled && standIns.length === 0 && !projects.some(({state}) => hasPlaceholders(state))) {
+      return result
+    }
+
+    const loaded = loadProjects(projects, before, standIns, result)
+    for (const project of projects) {
+      if (project.state !== keepHistory) {
+        restartHistory(project)
+      }
+    }
+    return loaded
+  } finally {
+    putBackStandInStructs(standIns)
+    window.redraw_viewport?.()
+  }
+}
+
+export interface SetAddonOptions {
+  /** False if the call is not from a tool that can be undone. The active instance's history is cleared then too. */
+  undoable?: boolean
+}
+
+const BUSY: AddonOpResult = {ok: false, reason: 'busy', message: 'Another addon is still being changed'}
+
 /**
  * Turns the addon on or off, and gives its data in every open project its own class or a
  * placeholder. Without an open project it only calls the addon manager. The undo history of
- * the active app instance is kept, so call this from a tool that can be undone. The history
- * of other instances is cleared.
+ * the active app instance is kept, so call this from a tool that can be undone, or pass
+ * `undoable: false`. The history of other instances is cleared.
  *
  * Returns a promise only if the addon has to load something first, such as its engine.
  * Input and saving are blocked until then. `ok: false` does not say which state the addon
  * is in, for which there is `addonManager.isEnabled`.
  */
-export function setAddonEnabled(id: string, enabled: boolean): AddonOpResult | Promise<AddonOpResult> {
-  const change = () => (enabled ? addonManager.enable(id) : addonManager.disable(id))
-  const states = listAppInstances().filter((state) => state.screen !== undefined)
+export function setAddonEnabled(
+  id: string,
+  enabled: boolean,
+  {undoable = true}: SetAddonOptions = {}
+): AddonOpResult | Promise<AddonOpResult> {
+  const run = () => (enabled ? addonManager.enable(id) : addonManager.disable(id))
+  const states = openStates()
 
   // the manager answers these without changing anything
   const refused = !addonManager.idmap.has(id) || (!enabled && addonManager.enabledDependents(id).length > 0)
   if (states.length === 0 || refused || addonManager.isEnabled(id) === enabled) {
-    return change()
+    return run()
   }
 
   if (changing) {
-    return {ok: false, reason: 'busy', message: 'Another addon is still being turned on'}
+    return BUSY
   }
 
   const name = addonManager.idmap.get(id)?.manifest?.name ?? id
@@ -283,37 +360,18 @@ export function setAddonEnabled(id: string, enabled: boolean): AddonOpResult | P
     return {ok: false, reason: 'legacy-data', message}
   }
 
-  let projects: OpenProject[]
-  try {
-    projects = states.map(saveProject)
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error('Could not save the project before changing an addon', error)
-    const message = `"${name}" was not changed, because the project could not be saved: ${errorText(error)}`
-    return {ok: false, reason: 'save-failed', error, message}
+  const projects = saveProjects(states, `"${name}" was not changed`)
+  if (!Array.isArray(projects)) {
+    return projects
   }
 
   const active = peekAppState()
-  const before = enabledAddons()
-  const standIns = enabled ? takeStandInStructs() : []
-
-  const finish = (result: AddonOpResult): AddonOpResult => {
-    try {
-      if (enabled && standIns.length === 0 && !states.some(hasPlaceholders)) {
-        return result
-      }
-
-      const loaded = loadProjects(projects, before, standIns, result)
-      for (const project of projects) {
-        if (project.state !== active) {
-          restartHistory(project)
-        }
-      }
-      return loaded
-    } finally {
-      putBackStandInStructs(standIns)
-      window.redraw_viewport?.()
-    }
+  const change: AddonChange = {
+    projects,
+    before  : enabledAddons(),
+    standIns: enabled ? takeStandInStructs() : [],
+    enabled,
+    keepHistory: undoable ? active : undefined,
   }
 
   if (!enabled) {
@@ -322,19 +380,132 @@ export function setAddonEnabled(id: string, enabled: boolean): AddonOpResult | P
     }
   }
 
-  const result = change()
+  const result = run()
   if (!hasPendingBootTasks()) {
-    return finish(result)
+    return finishChange(change, result)
   }
 
-  changing = true
-  const unlock = lockProjects(states)
   active?.ctx.message(`Loading ${name}…`)
+  return whileLocked(states, async () => {
+    await runBootTasks()
+    return finishChange(change, result)
+  })
+}
 
-  return runBootTasks()
-    .then(() => finish(result))
-    .finally(() => {
-      unlock()
-      changing = false
-    })
+/** Imports the addons that were installed since the last call, turns them on and loads what they need. */
+async function importAndEnable(change: AddonChange): Promise<AddonOpResult> {
+  const {loaded, failed} = await addonManager.importInstalledAddons()
+  const results = loaded.map((id) => addonManager.enable(id))
+  if (hasPendingBootTasks()) {
+    await runBootTasks()
+  }
+
+  const messages = failed.map(({message}) => message)
+  messages.push(...results.flatMap(({ok, message}) => (ok || !message ? [] : [message])))
+  const result: AddonOpResult = messages.length === 0 ? {ok: true} : {ok: false, message: messages.join('\n')}
+
+  if (loaded.length === 0) {
+    putBackStandInStructs(change.standIns)
+    return result
+  }
+  return finishChange(change, result)
+}
+
+/**
+ * Loads the addons that were installed since the last call and turns them on. Their data in
+ * the open projects gets its own class. Input and saving are blocked until then.
+ */
+export async function loadInstalledAddons(): Promise<AddonOpResult> {
+  const states = openStates()
+  await waitForTools(states)
+  if (changing) {
+    return BUSY
+  }
+
+  if (states.some((state) => findLegacyBlocks(state).length > 0)) {
+    const message =
+      'The addon was installed, but it cannot be loaded while this project is open, because the project comes from ' +
+      'an older version of the app and has data of an addon that was off. It is loaded when the app starts again.'
+    return {ok: false, reason: 'legacy-data', message}
+  }
+
+  // before the import, which can replace the schema that the placeholders were read with
+  const projects = saveProjects(states, 'The addon was installed, but it is not loaded until the app starts again')
+  if (!Array.isArray(projects)) {
+    return projects
+  }
+
+  const result = await whileLocked(states, async () => {
+    // importing a module registers its structs, which skips a name that a stand-in has
+    const standIns = takeStandInStructs()
+    const change: AddonChange = {
+      projects,
+      before: enabledAddons(),
+      standIns,
+      enabled    : true,
+      keepHistory: peekAppState(),
+    }
+    try {
+      return await importAndEnable(change)
+    } finally {
+      putBackStandInStructs(standIns)
+    }
+  })
+
+  // an addon that was off when it was uninstalled still has that flag
+  const settings = peekAppState()?.settings
+  if (settings) {
+    settings.syncAddonList()
+    settings.syncEnabledFlags()
+    settings.save()
+  }
+  return result
+}
+
+/**
+ * Turns an installed addon off and removes it. Its data in the open projects becomes
+ * placeholders. This cannot be undone, so it clears the undo history of every app instance.
+ */
+export async function uninstallAddon(id: string): Promise<AddonOpResult> {
+  const rec = addonManager.idmap.get(id)
+  if (rec?.builtin) {
+    return {ok: false, reason: 'builtin', message: `"${rec.name}" is part of the app and can only be turned off`}
+  }
+  if (addonManager.enabledDependents(id).length > 0) {
+    return addonManager.disable(id)
+  }
+
+  const states = openStates()
+  await waitForTools(states)
+  if (changing) {
+    return BUSY
+  }
+
+  const projects = saveProjects(states, `"${rec?.name ?? id}" was not uninstalled`)
+  if (!Array.isArray(projects)) {
+    return projects
+  }
+
+  // now, because an addon that is off has no undo storage registered
+  for (const state of states) {
+    state.toolstack.dropSteps(state.ctx)
+  }
+  clearUndoStorage()
+
+  if (addonManager.isEnabled(id)) {
+    const before = enabledAddons()
+    for (const project of projects) {
+      closeEditors(project, id)
+    }
+
+    const result = finishChange({projects, before, standIns: [], enabled: false}, addonManager.disable(id))
+    if (addonManager.isEnabled(id) || result.reason === 'load-failed') {
+      return result
+    }
+  } else {
+    projects.forEach(restartHistory)
+  }
+
+  await addonManager.uninstall(id)
+  return {ok: true}
 }

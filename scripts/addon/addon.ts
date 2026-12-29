@@ -26,6 +26,8 @@ export interface AddonOpResult {
     | 'legacy-data'
     | 'save-failed'
     | 'load-failed'
+    // from uninstallAddon there
+    | 'builtin'
   dependents?: AddonRecord<IAddon>[]
   message?: string
   error?: unknown
@@ -681,23 +683,31 @@ export class AddonManager {
   }
 
   /**
-   * Re-scans storage for newly-installed addons, materializes the new ones, and
-   * enables them (with deps). Used by the install UI after a fresh install.
+   * Imports the addons in storage that are not loaded yet, and returns their ids and
+   * why any others failed. Does not enable them. The install UI goes through
+   * `loadInstalledAddons` in core/addon_toggle, which also updates the open projects.
    */
-  async loadInstalledAddons(): Promise<void> {
-    if (!this.storage) return
+  async importInstalledAddons(): Promise<{loaded: string[]; failed: {id: string; message: string}[]}> {
     await this.collectInstalledSources()
-    const newIds = [...this.pendingSources.keys()]
-    if (newIds.length === 0) return
-    await this._materializePending(newIds)
-    for (const id of newIds) {
-      if (this.idmap.has(id)) this.enable(id)
+    const ids = [...this.pendingSources.keys()]
+    await this._materializePending(ids)
+
+    const failed = ids.filter((id) => !this.idmap.has(id))
+    return {
+      loaded: ids.filter((id) => this.idmap.has(id)),
+      failed: failed.map((id) => ({
+        id,
+        message: this.unloaded.get(id)?.message ?? `addon "${id}" could not be loaded`,
+      })),
     }
   }
 
   /**
    * Removes an installed (third-party) addon from disk + from the in-process
    * registries. Refuses builtin addons (they can be disabled, not uninstalled).
+   *
+   * Does not touch an open project. With one open, use `uninstallAddon` in
+   * core/addon_toggle.
    */
   async uninstall(id: string): Promise<boolean> {
     const rec = this.idmap.get(id)
@@ -723,6 +733,7 @@ export class AddonManager {
     return true
   }
 
+  /** Disables an addon. Like `disable`, it is not for use with a project open. */
   unload(addon_or_url: string | IAddon): boolean {
     let rec: AddonRecord<IAddon> | undefined
 
@@ -750,17 +761,15 @@ export class AddonManager {
     return true
   }
 
-  /**
-   * Auto-enables addons whose validArgv() matches the CLI args, then forwards
-   * the args to every enabled addon's handleArgv(). Routes through enable() so
-   * dependencies are pulled on. Used by the --backend native test harness.
-   */
+  /** Ids of the addons that are off and whose validArgv() matches the CLI args. */
+  addonsForArgv(argv: string[]): string[] {
+    const wanted = this.addons.filter((rec) => !rec.enabled && rec.addon.validArgv?.(rec.addonAPI, argv))
+    return wanted.flatMap((rec) => (rec.manifest ? [rec.manifest.id] : []))
+  }
+
+  /** Forwards the CLI args to every enabled addon's handleArgv(). */
   handleArgv(argv: string[]) {
     for (const addon of this.addons.slice()) {
-      if (!addon.enabled && addon.manifest && addon.addon.validArgv?.(addon.addonAPI, argv)) {
-        this.enable(addon.manifest.id)
-      }
-
       if (addon.enabled && addon.addon.handleArgv) {
         addon.addon.handleArgv(addon.addonAPI, argv)
       }

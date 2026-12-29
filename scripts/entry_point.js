@@ -32,6 +32,7 @@ import distribution from '@distribution'
 
 import addon from './addon/addon.js'
 
+import {setAddonEnabled} from './core/addon_toggle.js'
 import {getAppState} from './core/app_instance.js'
 import {getAppArgv} from './core/app_argv.js'
 import {runTestHarness} from './core/test_harness.js'
@@ -41,13 +42,20 @@ import {mountFaberLeaf} from './mount.js'
 // one, so it ships from the bundle entry rather than @framework/api.
 export {mountFaberLeaf, mountedInstances} from './mount.js'
 
-export function handleNodeArguments() {
+export async function handleNodeArguments() {
   // getAppArgv reads the NW.js user args (nw.App.argv); see
   // scripts/core/app_argv.ts.
   let args = getAppArgv()
   getAppState().arguments = args
   console.log('app arguments', args)
 
+  // the startup project is open by now
+  for (const id of addon.addonsForArgv(args)) {
+    const result = await setAddonEnabled(id, true, {undoable: false})
+    if (!result.ok) {
+      console.warn(result.message)
+    }
+  }
   addon.handleArgv(args)
 
   // Run the scripted test harness if any --gen-scene/--save/--dump/--run/

@@ -5,6 +5,7 @@ import {Editor} from '../editor_base'
 import {Icons} from '../icon_enum.js'
 import addonManager from '../../addon/addon.js'
 import {pickAndInstallAddon} from '../../addon/install_ui'
+import {uninstallAddon} from '../../core/addon_toggle'
 import {FeatureFlags, featureFlagApiName} from '../../core/feature-flag'
 import type {ViewContext} from '../../core/context'
 
@@ -97,6 +98,9 @@ SettingsEditor {
             if (result) {
               // eslint-disable-next-line no-console
               console.log(`installed addon "${result.manifest.id}"`)
+              if (!result.loaded.ok && result.loaded.message) {
+                window.alert?.(result.loaded.message)
+              }
               rebuild()
             }
           })
@@ -121,12 +125,20 @@ SettingsEditor {
       const manifest = addon.manifest
       if (manifest && !addon.builtin) {
         row.button('Uninstall', () => {
-          if (!window.confirm?.(`Uninstall "${manifest.name}"?`)) return
-          addonManager
-            .uninstall(manifest.id)
-            .then(() => rebuild())
-            // eslint-disable-next-line no-console
-            .catch((err) => console.error('uninstall failed:', err))
+          const question = `Uninstall "${manifest.name}"? This cannot be undone, and it clears the undo history.`
+          if (!window.confirm?.(question)) return
+          uninstallAddon(manifest.id)
+            .then((result) => {
+              if (!result.ok && result.message) {
+                window.alert?.(result.message)
+              }
+              rebuild()
+            })
+            .catch((err) => {
+              // eslint-disable-next-line no-console
+              console.error('uninstall failed:', err)
+              window.alert?.(`Uninstall failed: ${err.message}`)
+            })
         })
       }
     }

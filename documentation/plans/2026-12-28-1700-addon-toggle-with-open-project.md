@@ -1,6 +1,6 @@
 # Turning an addon on or off while a project is open
 
-Status: stages 1 to 3 are done. The plan was reviewed once by an agent with fresh context.
+Status: stages 1 to 4 are done. The plan was reviewed once by an agent with fresh context.
 
 This plan fixes item W4 of the follow-up tasks in path.ux
 (documentation/plans/property-followup-tasks.md). It also fixes three other faults that were found while
@@ -184,7 +184,7 @@ case runs on both backends.
 
 ## Stage 4: the other callers
 
-Status: not started.
+Status: done.
 
 - **Uninstalling.** `uninstall` goes through the function. It cannot be undone, so it also clears the undo
   history of every instance, and the confirmation text says so.
@@ -199,6 +199,37 @@ Status: not started.
 - **`handleArgv`, `unload` and a late `registerBuiltin`.** Check whether each can run with a project open, and
   write the answer here.
 
+What differs from the list above:
+
+- **Installing.** The project is saved before the module is imported, not after. The import registers the
+  addon's own structs. If the new version stores its data differently, a copy saved after the import would
+  describe the old data with the new layout.
+  - Input and saving are blocked during the import, because the stand-ins are out.
+  - If the project cannot be saved, or has data from an old file, the addon is installed but not loaded until
+    the app starts again. The user is told.
+  - An error while loading the addon is shown to the user. Before, it was only logged.
+- **Mounting a second app instance.** It does not use the function. If another instance has a project open, the
+  addons stay as they are, as in `syncFromDisk`. The reasons:
+  - The change would reload the project of the first instance and clear its undo history.
+  - Mounting is synchronous, and the function may have to wait for an engine.
+  - The stored settings keep what is on disk, and apply when the app starts again.
+- **Uninstalling.** Works in the same way for an addon that is already off. Its history is cleared too, because
+  an undo step could try to turn it on again.
+
+The answers for the other callers:
+
+- **`handleArgv`** runs with the startup project open, so scripts/entry_point.js now turns on the addons that
+  `validArgv` asks for through the function. No addon in the repo asks for it.
+- **`unload`** has no caller. Its doc comment says that it is not for use with a project open.
+- **A late `registerBuiltin`** happens only in tests. The app declares its builtin addons once, before the first
+  project.
+
+Found by reading the code, and not fixed or reproduced: an addon that is off has its structs registered from its
+import at startup. If a project has data from a version with another layout, saving it while the addon is off may
+describe the old data with the new layout.
+
+Tests: four more cases in tests/integration/addon_toggle.test.ts, which use the buttons of the settings.
+
 ## Stage 5: tests and records
 
 Status: the integration test exists since stage 3. The rest is not started. The tests of stages 1 to 4 land with
@@ -212,7 +243,7 @@ their stages.
   - `litemesh` is off at startup and is then turned on;
   - two app instances.
 - Run each case on the old build first. List here the cases that pass on both builds.
-- Update the header comment of scripts/core/missing_addon.ts and documentation/addons.md.
+- Update the header comment of scripts/core/missing_addon.ts. documentation/addons.md is done.
 - Tick the items in the path.ux task list.
 
 ## Not covered
