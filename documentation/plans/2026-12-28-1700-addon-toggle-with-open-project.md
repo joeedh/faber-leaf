@@ -1,6 +1,6 @@
 # Turning an addon on or off while a project is open
 
-Status: stages 1 to 4 are done. The plan was reviewed once by an agent with fresh context.
+Status: done. The plan was reviewed once by an agent with fresh context.
 
 This plan fixes item W4 of the follow-up tasks in path.ux
 (documentation/plans/property-followup-tasks.md). It also fixes three other faults that were found while
@@ -224,27 +224,26 @@ The answers for the other callers:
 - **A late `registerBuiltin`** happens only in tests. The app declares its builtin addons once, before the first
   project.
 
-Found by reading the code, and not fixed or reproduced: an addon that is off has its structs registered from its
-import at startup. If a project has data from a version with another layout, saving it while the addon is off may
-describe the old data with the new layout.
+Not fixed: a project can be damaged if it has data from another version of an addon and is opened and saved
+while that addon is off. This is W31 of the follow-up tasks.
 
 Tests: four more cases in tests/integration/addon_toggle.test.ts, which use the buttons of the settings.
 
 ## Stage 5: tests and records
 
-Status: the integration test exists since stage 3. The rest is not started. The tests of stages 1 to 4 land with
-their stages.
+Status: done.
 
-- Check that tests/integration/addon_toggle.test.ts covers every row of the prototype table, plus:
+- tests/integration/addon_toggle.test.ts covers every row of the prototype table, plus:
   - the project saves after each change, with its tool stack;
   - an addon whose `register` throws leaves the project as it was;
   - a copy that fails to load keeps the screens;
   - `uv_editor` is turned off while a UV editor is open;
-  - `litemesh` is off at startup and is then turned on;
+  - `litemesh` is off at startup and is then turned on, on both backends. This case was added in this stage;
   - two app instances.
-- Run each case on the old build first. List here the cases that pass on both builds.
-- Update the header comment of scripts/core/missing_addon.ts. documentation/addons.md is done.
-- Tick the items in the path.ux task list.
+- No case passes on both builds. The eight cases of stage 3 and the `litemesh` case fail on the build before
+  stage 3, and the four cases of stage 4 fail on the build before stage 4.
+- The header comment of scripts/core/missing_addon.ts names the new function.
+- W4 is ticked in the path.ux task list.
 
 ## Not covered
 

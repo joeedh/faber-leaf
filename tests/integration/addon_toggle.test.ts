@@ -85,7 +85,7 @@ if (!haveApp) {
 const tempDir = () => fs.mkdtempSync(Path.join(os.tmpdir(), 'addontoggle-'))
 
 /** Runs `body` in the app. It fills `r`, which is returned. */
-function run<T>(body: string, storage = tempDir(), backend = 'wasm'): T & {error?: string} {
+function run<T>(body: string, storage = tempDir(), backend = 'wasm', scene = 'litemesh-cube'): T & {error?: string} {
   const script = `(async () => {
     const r = {}
     globalThis.__evalTestResult = r
@@ -97,7 +97,10 @@ function run<T>(body: string, storage = tempDir(), backend = 'wasm'): T & {error
     }
   })()`
   const args = ['--app-storage-dir', storage, '--headless', '--no-devtools', '--backend', backend]
-  args.push('--gen-scene', 'litemesh-cube', '--eval', script)
+  if (scene) {
+    args.push('--gen-scene', scene)
+  }
+  args.push('--eval', script)
   const dump = bootDump(nwExe!, args, {tmpPrefix: 'addontoggle-'}) as {evalResult?: T & {error?: string}}
   if (dump.evalResult === undefined) {
     throw new Error('dump has no evalResult')
@@ -259,6 +262,54 @@ describeOnce('turning leafmesh off and on', () => {
     expect(r.locked).toBe(false)
     expect(r.after).toEqual(ON)
   }, 130000)
+})
+
+describeBackends.each(backendTable(backends))('litemesh that is off when the app starts (%s)', (backend) => {
+  test('a project gets its mesh back when it is turned on, and strokes work', () => {
+    const storage = tempDir()
+    const project = JSON.stringify(Path.join(storage, 'cube.wproj'))
+    const written = run<{sum: number}>(
+      `
+      r.sum = sum()
+      require('fs').writeFileSync(${project}, new Uint8Array(save()))
+      await toggle('litemesh', false)
+    `,
+      storage,
+      backend
+    )
+    expect(written.error).toBeUndefined()
+
+    const r = run<{enabled: boolean[]; missing: string; sums: number[]; alerts: string[]}>(
+      `
+      r.enabled = [_addons.isEnabled('litemesh')]
+      state.loadFile(new Uint8Array(require('fs').readFileSync(${project})).buffer)
+      save()
+      r.missing = state.ctx.object.data.constructor.name
+      await toggle('litemesh', true)
+      for (let i = 0; i < 100 && state.documentLocked; i++) await sleep(100)
+      save()
+      r.enabled.push(_addons.isEnabled('litemesh'))
+      r.sums = [sum()]
+      state.ctx.scene.switchToolMode('sculptcore')
+      _sculptcoreStrokeTester.frameMeshInCamera()
+      await stroke()
+      r.sums.push(sum())
+      await stack().undo()
+      r.sums.push(sum())
+      r.alerts = alerts
+    `,
+      storage,
+      backend,
+      ''
+    )
+    expect(r.error).toBeUndefined()
+    expect(r.enabled).toEqual([false, true])
+    expect(r.missing).toBe('NullObject')
+    expect(r.alerts).toEqual([])
+    expect(r.sums[0]).toBeCloseTo(written.sum, 6)
+    expect(Math.abs(r.sums[1] - r.sums[0])).toBeGreaterThan(1e-3)
+    expect(r.sums[2]).toBeCloseTo(r.sums[0], 6)
+  }, 260000)
 })
 
 describeOnce('turning uv_editor off with a UV editor open', () => {

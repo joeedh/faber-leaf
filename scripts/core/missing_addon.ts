@@ -6,9 +6,13 @@
  * from an addon that's been disabled or uninstalled, the load path substitutes
  * a placeholder that stores the original class name + all the field values
  * deserialized via the file's schema. On the next save we re-emit those values
- * under the original class's struct id + schema. When the addon is later
- * re-enabled and the file is re-loaded, the data round-trips back to the real
- * class without loss.
+ * under the original class's struct id + schema. When the addon is enabled and
+ * the file is loaded again, the data gets its real class back without loss.
+ * `setAddonEnabled` in addon_toggle.ts does both for an open project.
+ *
+ * A saved schema needs a stand-in class in the global nstructjs manager, and the
+ * manager ignores the real class while the stand-in is there. addon_toggle.ts
+ * takes the stand-ins out before an addon is turned on.
  *
  * Two read mechanisms:
  *   1. MissingDataBlock — populated in `appstate.ts`'s explicit DataBlock
