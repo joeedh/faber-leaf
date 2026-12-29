@@ -224,8 +224,8 @@ The answers for the other callers:
 - **A late `registerBuiltin`** happens only in tests. The app declares its builtin addons once, before the first
   project.
 
-Not fixed: a project can be damaged if it has data from another version of an addon and is opened and saved
-while that addon is off. This is W31 of the follow-up tasks.
+Found here and fixed on its own, as W31 of the follow-up tasks: a project was damaged if it had data from
+another version of an addon and was opened and saved while that addon was off.
 
 Tests: four more cases in tests/integration/addon_toggle.test.ts, which use the buttons of the settings.
 

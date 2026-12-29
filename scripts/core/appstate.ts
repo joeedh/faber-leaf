@@ -57,6 +57,7 @@ import type {DataAPI} from '../path.ux/scripts/pathux'
 import {genDefaultFile, RootLoadFileOp} from './gen_default_file'
 import {AutosaveManager} from './autosave'
 import {startStorageSync} from './storage_sync'
+import {BlockSchemaWriter, getFileLayouts} from './block_schemas'
 import {
   applyMissingAddonHooks,
   installMissingAddonHooks,
@@ -82,6 +83,8 @@ declare let JSZip: {
 export const BlockTypes = {
   SCREEN   : 'scrn',
   DATABLOCK: 'dblk',
+  /** Struct layouts for the data block that follows. See block_schemas.ts. */
+  SCHEMAS  : 'dsch',
   SETTINGS : 'sett',
   LIBRARY  : 'libr',
   TOOLSTACK: 'tstk',
@@ -128,6 +131,12 @@ interface LoadFileArgs {
 interface FileContext {
   file: BinaryReader
   istruct: InstanceType<typeof nstructjs.STRUCT>
+  /** The struct layouts of the file, as text. */
+  structs: string
+  /** From the last `SCHEMAS` record. */
+  schemasStruct?: InstanceType<typeof nstructjs.STRUCT>
+  /** Reads the next data block, if a `SCHEMAS` record is in front of it. */
+  nextBlockStruct?: InstanceType<typeof nstructjs.STRUCT>
   flag: number
   version: number
   args: LoadFileArgs
@@ -381,6 +390,7 @@ export class AppState {
 
     writeblock(BlockTypes.LIBRARY, this.datalib)
 
+    const schemas = new BlockSchemaWriter()
     for (const lib of this.datalib.libs) {
       if (!args.save_screen && lib.type.blockDefine().typeName == 'screen') {
         continue
@@ -401,6 +411,13 @@ export class AppState {
               `preserved block "${block.name}" (${block._origClsname}) came from a pre-v${STABLE_STRUCT_ID_VERSION} ` +
                 'file; its struct ids are not portable into this one'
             )
+          }
+
+          const record = block._origLayouts && schemas.next(block._origLayouts)
+          if (record !== undefined) {
+            file.string(BlockTypes.SCHEMAS)
+            file.int32(record.length)
+            file.string(record)
           }
 
           file.string(BlockTypes.DATABLOCK)
@@ -772,27 +789,21 @@ export class AppState {
     }
 
     const len = file.int32()
-    const structs = file.string(len)
+    // Rewrite legacy bare/mangled struct names (from the old nstructjs.inherit
+    // form) to their new module-qualified names before parsing the embedded
+    // schema, so renamed classes still resolve. No-op for post-migration files.
+    const structs = remapLegacyStructSchema(file.string(len))
 
     if (this.fileHasToolStack(file)) {
       registerToolStructs(this.api)
     }
 
-    const istruct = new nstructjs.STRUCT()
-
-    // Rewrite legacy bare/mangled struct names (from the old nstructjs.inherit
-    // form) to their new module-qualified names before parsing the embedded
-    // schema, so renamed classes still resolve. No-op for post-migration files.
-    istruct.parse_structs(remapLegacyStructSchema(structs))
-
-    // The read-time onUnknownClass hook is resolved off this per-file STRUCT
-    // instance, not the global manager — wire it so unknown nodes/sockets/
-    // toolmodes/customdata are preserved instead of dropped. See plan blocker A.
-    applyMissingAddonHooks(istruct)
+    const istruct = this.loadFile_parseStructs(structs)
 
     filectx.lastscreens_active = lastscreens_active
     filectx.lastscreens = lastscreens
     filectx.istruct = istruct
+    filectx.structs = structs
     filectx.flag = flag
     filectx.version = version
     filectx.args = args
@@ -805,8 +816,20 @@ export class AppState {
     return filectx
   }
 
+  private loadFile_parseStructs(structs: string): InstanceType<typeof nstructjs.STRUCT> {
+    const istruct = new nstructjs.STRUCT()
+    istruct.parse_structs(structs)
+
+    // The read-time onUnknownClass hook is resolved off this per-file STRUCT
+    // instance, not the global manager — wire it so unknown nodes/sockets/
+    // toolmodes/customdata are preserved instead of dropped. See plan blocker A.
+    applyMissingAddonHooks(istruct)
+    return istruct
+  }
+
   loadFile_readBlock(filectx: FileContext): DataBlock | AppSettings | undefined {
-    const {istruct, version, args, file} = filectx
+    const {version, args, file} = filectx
+    let {istruct} = filectx
 
     const type = file.string(4)
     const len = file.int32()
@@ -828,7 +851,16 @@ export class AppState {
 
       this.datalib.destroy()
       this.datalib = filectx.datalib!
+    } else if (args.load_library && type === BlockTypes.SCHEMAS) {
+      if (len > 0) {
+        // a struct that is listed twice has its last layout
+        const record = new BinaryReader(dataView).string(len)
+        filectx.schemasStruct = this.loadFile_parseStructs(filectx.structs + '\n' + record)
+      }
+      filectx.nextBlockStruct = filectx.schemasStruct
     } else if (args.load_library && type === BlockTypes.DATABLOCK) {
+      istruct = filectx.nextBlockStruct ?? istruct
+      filectx.nextBlockStruct = undefined
       const file2 = new BinaryReader(dataView)
 
       let len2 = file2.int32()
@@ -855,7 +887,8 @@ export class AppState {
           clsname,
           bytes,
           recoverBlockHeader(istruct, bytes),
-          version < STABLE_STRUCT_ID_VERSION
+          version < STABLE_STRUCT_ID_VERSION,
+          getFileLayouts(istruct)
         )
       } else {
         block = istruct.readObject(data2, cls)

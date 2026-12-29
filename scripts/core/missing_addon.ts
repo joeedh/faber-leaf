@@ -30,6 +30,7 @@
 import {DataBlock, setMissingDataBlockType} from './lib_api.js'
 import {nstructjs, ToolFlags, ToolOp} from '../path.ux/scripts/pathux.js'
 import type {Refusal} from '../path.ux/scripts/pathux.js'
+import type {StructLayouts} from './block_schemas'
 import {ToolMode} from '../editors/view3d/view3d_toolmode.js'
 import {MissingNode, MissingNodeSocket} from './graph.js'
 import {registerDataAPI} from '../data_api/api_define_registry.js'
@@ -143,6 +144,9 @@ export class MissingDataBlock extends DataBlock {
    */
   _legacyStructIds: boolean = false
 
+  /** The struct layouts that `_origBytes` was written with. */
+  _origLayouts?: StructLayouts
+
   static blockDefine() {
     return {
       typeName   : 'MissingDataBlock',
@@ -175,17 +179,21 @@ MissingDataBlock {
    *
    * `legacyStructIds` says the source file predates name-derived struct ids —
    * see the field it sets.
+   *
+   * `layouts` are the struct layouts of the source file.
    */
   static fromUnknownBlock(
     clsname: string,
     bytes: Uint8Array,
     header?: RecoveredBlockHeader,
-    legacyStructIds = false
+    legacyStructIds = false,
+    layouts?: StructLayouts
   ): MissingDataBlock {
     const block = new MissingDataBlock()
     block._origClsname = clsname
     block._origBytes = new Uint8Array(bytes)
     block._legacyStructIds = legacyStructIds
+    block._origLayouts = layouts
     block.name = header?.name ?? `Missing: ${clsname}`
     block.lib_type = clsname // pretend to be the original type for datalib bookkeeping
 
@@ -340,14 +348,21 @@ function getManager(): NStructManager {
 /**
  * Register an unknown class's *file* schema into the global nstructjs manager so
  * the save path's `get_struct(_origClsname)` and `write_scripts()` can find it.
- * Idempotent. Mirrors what `parse_structs` does for an unknown struct: assigns
+ * Mirrors what `parse_structs` does for an unknown struct: assigns
  * the id and stores the schema + a dummy class. Fixes the save-side blocker for
  * every placeholder kind (graph node/socket, toolmode, customdata).
+ *
+ * Leaves the class of an addon alone. An earlier stand-in is replaced if
+ * `replace` is set, because it can have the schema of another file.
  */
-function registerMissingStructGlobally(clsname: string, fileSchema: FileSchema): void {
+function registerMissingStructGlobally(clsname: string, fileSchema: FileSchema, replace = false): void {
   const manager = getManager()
   if (clsname in manager.structs) {
-    return
+    const isStandIn = (manager.struct_cls[clsname] as Record<symbol, boolean>)[PARSE_STRUCTS_DUMMY]
+    if (!replace || !isStandIn) {
+      return
+    }
+    delete manager.struct_ids[manager.structs[clsname].id]
   }
 
   // The file's own id belongs to the per-file istruct's id space, so it is
@@ -493,25 +508,25 @@ export function installMissingAddonHooks(): void {
   const manager = getManager()
 
   manager.onUnknownClass = (clsname: string, fileSchema: FileSchema) => {
+    // the placeholder gets the fields of this file, so it is saved with them
+    registerMissingStructGlobally(clsname, fileSchema, true)
+
     const names = new Set((fileSchema?.fields ?? []).map((f) => f.name))
 
     // Graph socket: socketName + edges + socketType.
     if (names.has('socketName') && names.has('edges') && names.has('socketType')) {
-      registerMissingStructGlobally(clsname, fileSchema)
       reinjectGetters(fileSchema, 'graph.NodeSocketType', ['node', 'edges'])
       return MissingNodeSocket
     }
 
     // Graph node: inputs + outputs + graph_ui_pos.
     if (names.has('inputs') && names.has('outputs') && names.has('graph_ui_pos')) {
-      registerMissingStructGlobally(clsname, fileSchema)
       reinjectGetters(fileSchema, 'graph.Node', ['inputs', 'outputs'])
       return MissingNode
     }
 
     // ToolOp: inputs + outputs, without the graph_ui_pos of a graph node.
     if (names.has('inputs') && names.has('outputs')) {
-      registerMissingStructGlobally(clsname, fileSchema)
       reinjectGetters(fileSchema, 'toolsys.ToolOp', ['inputs', 'outputs'])
       return MissingToolOp
     }
@@ -519,12 +534,10 @@ export function installMissingAddonHooks(): void {
     // Mesh CustomDataElem subclass (mesh.* + CustomData), if the placeholder
     // has been published by the mesh addon.
     if (clsname.startsWith('mesh.') && clsname.includes('CustomData') && opaqueCustomDataElemCls) {
-      registerMissingStructGlobally(clsname, fileSchema)
       return opaqueCustomDataElemCls
     }
 
     // Fallback: treat as a ToolMode placeholder.
-    registerMissingStructGlobally(clsname, fileSchema)
     return MissingToolMode
   }
 

@@ -436,11 +436,12 @@ describeBackends.each(backendTable(backends))('older strokes after an addon was 
   }, 130000)
 })
 
-/** An addon with one block type. The versions store its fields in a different order. */
+/** An addon with a block type and a tool mode. The versions store different fields. */
 function probeAddonSource(version: number): string {
   const fields = version === 1 ? 'value : int;' : 'extra : int; value : int;'
+  const modeFields = version === 1 ? 'size : int;' : 'label : string; size : int;'
   return `
-    const {DataBlock} = globalThis._framework.api
+    const {DataBlock, ToolMode} = globalThis._framework.api
     const {nstructjs} = globalThis._framework.pathux
     export class ProbeData extends DataBlock {
       constructor() {
@@ -453,10 +454,19 @@ function probeAddonSource(version: number): string {
       }
       static STRUCT = nstructjs.inlineRegister(this, 'probe.ProbeData { ${fields} }')
     }
+    export class ProbeMode extends ToolMode {
+      size = 3
+      label = 'new'
+      static toolModeDefine() {
+        return {name: 'probe', uiname: 'Probe', flag: 0, icon: -1, description: '', transWidgets: []}
+      }
+      static STRUCT = nstructjs.inlineRegister(this, 'probe.ProbeMode { ${modeFields} }')
+    }
     export const addonDefine = {name: 'Probe', version: ${version}}
     export function register(api) {
       api.exportNamespace('probe', {ProbeData, version: ${version}})
       api.register(ProbeData)
+      api.register(ProbeMode)
       api.registerUndoStorage(() => { globalThis.probeCleared = (globalThis.probeCleared ?? 0) + 1 }, 'probe')
     }
     export function unregister() {}
@@ -635,6 +645,85 @@ describeOnce('installing and uninstalling an addon', () => {
     expect(r.look).toEqual({cls: 'ProbeData', value: 7, extra: 5})
     expect(r.argv).toEqual(['--probe'])
     expect(r.steps).toEqual(['app.__load_file'])
+  }, 130000)
+})
+
+describeOnce('projects from two versions of an addon', () => {
+  test('both keep their data when they are opened and saved while the addon is off', async () => {
+    const r = run<{looks: unknown[]; off: unknown[]; records: number[]; alerts: string[]}>(`
+      ${INSTALL_PRELUDE}
+      const open = (bytes) => state.loadFile(new Uint8Array(bytes).buffer)
+      const records = (bytes) => new TextDecoder('latin1').decode(new Uint8Array(bytes)).split('dsch').length - 1
+      const see = () => {
+        const mode = state.ctx.scene.toolmodes.find((m) => /ProbeMode/.test(m._origClsname || m.constructor.name))
+        return [lookProbe(), {cls: mode.constructor.name, size: mode.size, label: mode.label}]
+      }
+      const addMode = () => {
+        state.ctx.scene.switchToolMode('probe')
+        state.ctx.scene.toolmode.size = 9
+        state.ctx.scene.toolmode.label = 'kept'
+      }
+
+      await install('${await probeZip(1)}')
+      addProbe()
+      const twin = new (probe().ProbeData)()
+      twin.name = 'ProbeTwin'
+      twin.value = 8
+      state.datalib.add(twin)
+      addMode()
+      const first = save()
+      await uninstall()
+      await install('${await probeZip(2)}')
+      open(await state.createFile({save_screen: true, save_library: true}))
+      state.datalib.get('ProbeTest').extra = 6
+      addMode()
+      const second = save()
+      r.records = [records(first), records(second)]
+      await toggle('probe', false)
+
+      r.off = []
+      const saved = []
+      // the second file is opened in between, so that each of them meets the layouts of the other
+      for (const bytes of [first, second, first, second]) {
+        open(bytes)
+        r.off.push(see())
+        // the copy is saved from a copy
+        open(save())
+        saved.push(save())
+        r.records.push(records(saved.at(-1)))
+      }
+
+      await toggle('probe', true)
+      r.looks = [see(), state.datalib.get('ProbeTwin').value]
+      for (const bytes of saved) {
+        open(bytes)
+        r.looks.push(see(), state.datalib.get('ProbeTwin').value)
+      }
+      r.records.push(records(save()))
+      r.alerts = alerts
+    `)
+    expect(r.error).toBeUndefined()
+    expect(r.alerts).toEqual([])
+
+    const missingFirst = [{cls: 'MissingDataBlock'}, {cls: 'MissingToolMode', size: 9}]
+    const missingSecond = [{cls: 'MissingDataBlock'}, {cls: 'MissingToolMode', size: 9, label: 'kept'}]
+    expect(r.off).toEqual([missingFirst, missingSecond, missingFirst, missingSecond])
+
+    // the fields that the first version does not have get their defaults
+    const first = [
+      {cls: 'ProbeData', value: 7, extra: 5},
+      {cls: 'ProbeMode', size: 9, label: 'new'},
+    ]
+    const second = [
+      {cls: 'ProbeData', value: 7, extra: 6},
+      {cls: 'ProbeMode', size: 9, label: 'kept'},
+    ]
+    expect(r.looks).toEqual([second, 8, first, 8, second, 8, first, 8, second, 8])
+
+    // each of the two blocks has a record, and only where the layouts differ
+    expect(r.records.slice(0, 2)).toEqual([0, 0])
+    expect(r.records.at(-1)).toBe(0)
+    expect(Math.max(...r.records)).toBe(2)
   }, 130000)
 })
 
