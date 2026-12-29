@@ -94,6 +94,8 @@ export type {
   ITriangleSource,
   IUVSource,
 } from './core/geometry_contract.js'
+// Set while a file for the undo stack is written, which has to keep element indices.
+export {getSerializeUndoMode} from './core/serialize_cache.js'
 // The vertex-layout half of the same contract (§10).
 export {
   MATERIAL_BASE_VERTEX_ATTRS,

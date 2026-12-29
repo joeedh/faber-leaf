@@ -14,6 +14,10 @@
  * element, tool state, an undo step). Nothing in the file depends on the old
  * numbering, so the renumbering is invisible once loaded.
  *
+ * An undo copy is the exception. The undo steps already on the stack hold
+ * handles, so it writes every slot, dead ones included, followed by the free
+ * lists and the `topoStamp`.
+ *
  * This module stays free of `scripts/` imports like the rest of the core; the
  * nstructjs hook that hands the blob to a `.wproj` lives in `leafmesh.ts`.
  *
@@ -29,7 +33,11 @@ import {LeafMesh} from './topo.js'
 const MAGIC_0 = 0x4641454c
 const MAGIC_1 = 0x0048534d
 
-export const LEAFMESH_BLOB_VERSION = 1
+/** The newest blob that can be read. Version 2 is an undo copy. */
+export const LEAFMESH_BLOB_VERSION = 2
+
+/** The version of the blob in a project file. */
+export const LEAFMESH_FILE_VERSION = 1
 
 /** Every typed-array kind an attribute column can hold, by tag. */
 const CTORS = [Float32Array, Float64Array, Int32Array, Int16Array, Uint8Array] as const
@@ -150,6 +158,12 @@ function denseOrder(array: ElemArray): {order: Int32Array; remap: Int32Array} {
   return {order, remap}
 }
 
+/** The same tables for a copy that keeps every slot where it is. */
+function slotOrder(array: ElemArray): {order: Int32Array; remap: Int32Array} {
+  const order = Int32Array.from({length: array.used}, (_, i) => i)
+  return {order, remap: order}
+}
+
 /** `src[order[i]]`, with `ELEM_NONE` preserved through `remap`. */
 function gatherHandles(src: Int32Array, order: Int32Array, remap: Int32Array): Int32Array {
   const out = new Int32Array(order.length)
@@ -173,10 +187,11 @@ function gatherAttr(column: {data: TypedArray; size: number}, order: Int32Array)
   return out
 }
 
-export function serializeLeafMesh(mesh: LeafMesh): Uint8Array {
+/** With `forUndo`, handles keep their meaning in the mesh that is read back. */
+export function serializeLeafMesh(mesh: LeafMesh, forUndo = false): Uint8Array {
   const w = new BlobWriter()
   const arrays = mesh.arrays
-  const dense = arrays.map(denseOrder)
+  const dense = arrays.map(forUndo ? slotOrder : denseOrder)
 
   const v = dense[Domain.VERT]
   const e = dense[Domain.EDGE]
@@ -184,7 +199,7 @@ export function serializeLeafMesh(mesh: LeafMesh): Uint8Array {
   const l = dense[Domain.LOOP]
   const f = dense[Domain.FACE]
 
-  w.u32(MAGIC_0, MAGIC_1, LEAFMESH_BLOB_VERSION, 0)
+  w.u32(MAGIC_0, MAGIC_1, forUndo ? LEAFMESH_BLOB_VERSION : LEAFMESH_FILE_VERSION, 0)
   w.u32(v.order.length, e.order.length, c.order.length, l.order.length, f.order.length)
 
   const co = new Float32Array(v.order.length * 3)
@@ -220,10 +235,20 @@ export function serializeLeafMesh(mesh: LeafMesh): Uint8Array {
     w.bytes(gatherAttr(layer.column, dense[layer.domain].order))
   }
 
+  if (forUndo) {
+    w.f64(mesh.topoStamp)
+    for (const array of arrays) {
+      w.bytes(array.freemap.subarray(0, array.used))
+      w.u32(array.freeList.length)
+      w.bytes(Int32Array.from(array.freeList))
+    }
+  }
+
   return w.finish()
 }
 
-/** Always builds a fresh mesh: the loader owns the numbering, not the caller. */
+/** Always builds a fresh mesh. The numbering is the blob's: dense from a file, and the
+ * original one from an undo copy. */
 export function deserializeLeafMesh(bytes: Uint8Array): LeafMesh {
   const mesh = new LeafMesh()
   const r = new BlobReader(bytes)
@@ -239,8 +264,8 @@ export function deserializeLeafMesh(bytes: Uint8Array): LeafMesh {
   const counts = r.u32(DOMAIN_COUNT)
   const arrays = mesh.arrays
   for (let domain = 0; domain < DOMAIN_COUNT; domain++) {
-    // Handing out 0..n-1 in order: the file is dense, so the free list is
-    // empty and `alloc()` walks the high-water mark.
+    // Handing out 0..n-1 in order: the free list is empty, so `alloc()` walks
+    // the high-water mark. An undo copy frees its dead slots further down.
     arrays[domain].reserve(counts[domain])
     for (let i = 0; i < counts[domain]; i++) {
       arrays[domain].alloc()
@@ -272,7 +297,20 @@ export function deserializeLeafMesh(bytes: Uint8Array): LeafMesh {
     layer.column.data.set(data)
   }
 
+  if (version < 2) {
+    mesh.rebuildDerivedTopo()
+    mesh.topoStamp++
+    return mesh
+  }
+
+  const topoStamp = r.f64()
+  for (const array of arrays) {
+    array.freemap.set(r.read(Uint8Array, array.used))
+    array.freeList = Array.from(r.read(Int32Array, r.one()))
+    array.count = array.freemap.subarray(0, array.used).filter((dead) => dead === 0).length
+  }
+
   mesh.rebuildDerivedTopo()
-  mesh.topoStamp++
+  mesh.topoStamp = topoStamp
   return mesh
 }

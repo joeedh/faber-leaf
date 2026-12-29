@@ -465,7 +465,7 @@ export class SculptLayerRemoveOp extends SculptLayerOpBase<{layer: IntProperty}>
       this._level = mesh.multiresLevel
       this._undoBlob = undefined
     } else {
-      this._undoBlob = mesh ? mesh.serialize() : undefined
+      this._undoBlob = mesh ? mesh.serializeForUndo() : undefined
     }
   }
   calcUndoMem(): number {
@@ -690,7 +690,8 @@ export class MultiresEnableOp extends MultiresOpBase<{levels: IntProperty}> {
 
   undoPre(ctx: ToolContext): void {
     const mesh = this._getMesh(ctx)
-    this._flattenBlob = mesh && !mesh.multiresActive && mesh.mesh.sculptLayerCount() > 0 ? mesh.serialize() : undefined
+    this._flattenBlob =
+      mesh && !mesh.multiresActive && mesh.mesh.sculptLayerCount() > 0 ? mesh.serializeForUndo() : undefined
   }
   calcUndoMem(): number {
     return this._flattenBlob?.length ?? 0
@@ -1031,7 +1032,7 @@ export class VdmApplyOp extends VdmOpBase {
       this._level = mesh.multiresLevel
       this._mrBlob = mesh.multiresStoreBlob()
     } else {
-      this._meshBlob = wasm.Mesh_serialize(mesh.mesh)
+      this._meshBlob = mesh.serializeForUndo()
     }
   }
   calcUndoMem(): number {
@@ -1434,7 +1435,7 @@ export class TriangulateLiteMeshOp extends LiteMeshAttrOp {
     const mesh = this._getMesh(ctx)
     // Snapshot only when there's an n-gon to triangulate; an already-triangle
     // mesh makes exec a no-op, so undo has nothing to restore.
-    this._undoBlob = mesh?.hasNgons() ? mesh.serialize() : undefined
+    this._undoBlob = mesh?.hasNgons() ? mesh.serializeForUndo() : undefined
   }
   calcUndoMem(): number {
     return this._undoBlob?.length ?? 0
@@ -1567,7 +1568,7 @@ export class SymmetrizeLiteMeshOp extends LiteMeshAttrOp<{
 
   undoPre(ctx: ToolContext): void {
     const mesh = this._getMesh(ctx)
-    this._undoBlob = mesh ? mesh.serialize() : undefined
+    this._undoBlob = mesh ? mesh.serializeForUndo() : undefined
   }
   calcUndoMem(): number {
     return this._undoBlob?.length ?? 0
@@ -1634,7 +1635,7 @@ export class SymmetrizeSnapLiteMeshOp extends LiteMeshAttrOp<{
 
   undoPre(ctx: ToolContext): void {
     const mesh = this._getMesh(ctx)
-    this._undoBlob = mesh ? mesh.serialize() : undefined
+    this._undoBlob = mesh ? mesh.serializeForUndo() : undefined
   }
   calcUndoMem(): number {
     return this._undoBlob?.length ?? 0
@@ -1736,7 +1737,7 @@ export class MarkSharpByAngleLiteMeshOp extends LiteMeshAttrOp<{
 
   undoPre(ctx: ToolContext): void {
     const mesh = this._getMesh(ctx)
-    this._undoBlob = mesh ? mesh.serialize() : undefined
+    this._undoBlob = mesh ? mesh.serializeForUndo() : undefined
   }
   calcUndoMem(): number {
     return this._undoBlob?.length ?? 0
@@ -1983,7 +1984,7 @@ export class QuadRemeshLiteMeshOp extends LiteMeshAttrOp<{
 
   undoPre(ctx: ToolContext): void {
     const mesh = this._getMesh(ctx)
-    this._undoBlob = mesh ? mesh.serialize() : undefined
+    this._undoBlob = mesh ? mesh.serializeForUndo() : undefined
   }
   calcUndoMem(): number {
     return this._undoBlob?.length ?? 0

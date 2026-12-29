@@ -10,6 +10,7 @@ import {ELEM_NONE} from '../../../addons/builtin/leafmesh/src/elem_array'
 import {makeCube, makeGrid} from '../../../addons/builtin/leafmesh/src/primitives'
 import {
   LEAFMESH_BLOB_VERSION,
+  LEAFMESH_FILE_VERSION,
   deserializeLeafMesh,
   serializeLeafMesh,
 } from '../../../addons/builtin/leafmesh/src/serialize'
@@ -145,6 +146,43 @@ describe('leafmesh serialization', () => {
     const out = deserializeLeafMesh(serializeLeafMesh(new LeafMesh()))
 
     expect([out.v.count, out.e.count, out.f.count]).toEqual([0, 0, 0])
+  })
+
+  test('an undo copy keeps the handles, and hands out the same new ones', () => {
+    const src = new LeafMesh()
+    makeGrid(src, 4, 4, 4)
+    const mask = src.attrs.add(Domain.VERT, 'mask', AttrType.Float)
+    for (const v of src.v) {
+      mask.column.data[v] = v * 0.5
+    }
+    src.killVert(6)
+    src.killVert(12)
+
+    const out = deserializeLeafMesh(serializeLeafMesh(src, true))
+    const outMask = out.attrs.get(Domain.VERT, 'mask')!
+
+    expect(out.topoStamp).toBe(src.topoStamp)
+    expect(out.arrays.map((array) => [...array])).toEqual(src.arrays.map((array) => [...array]))
+    expect(shape(out)).toEqual(shape(src))
+    for (const v of src.v) {
+      expect(outMask.column.data[v]).toBe(v * 0.5)
+      expect(out.v.e[v]).toBe(src.v.e[v])
+    }
+    expect(out.validateAndRepair()).toBe(0)
+
+    const added = [0, 1, 2].map((x) => src.makeVert([x, 0, 0]))
+    expect([0, 1, 2].map((x) => out.makeVert([x, 0, 0]))).toEqual(added)
+  })
+
+  test('a file holds the dense form', () => {
+    const src = new LeafMesh()
+    makeGrid(src, 3, 3, 3)
+    src.killVert(4)
+
+    const bytes = serializeLeafMesh(src)
+
+    expect(new Uint32Array(bytes.buffer, bytes.byteOffset, 4)[2]).toBe(LEAFMESH_FILE_VERSION)
+    expect(deserializeLeafMesh(bytes).v.used).toBe(src.v.count)
   })
 
   test('a foreign or future blob is refused', () => {

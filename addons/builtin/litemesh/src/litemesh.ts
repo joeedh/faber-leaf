@@ -49,6 +49,7 @@ import {MATERIAL_BASE_VERTEX_ATTRS} from '../../../../scripts/core/vertex_layout
 import type {IGeometrySource} from '../../../../scripts/sceneobject/sceneobject_base'
 import {
   getSerializeCacheMode,
+  getSerializeUndoMode,
   getDeferredBlobCollector,
   getDeferredBlobResolver,
 } from '../../../../scripts/core/serialize_cache'
@@ -1950,6 +1951,10 @@ export class LiteMesh extends SceneObjectData {
    * previous blob instead of recompressing; app.save leaves cache mode off so
    * the canonical file is always freshly serialized. */
   serialize(): Uint8Array {
+    if (getSerializeUndoMode()) {
+      return this.serializeForUndo()
+    }
+
     // On a multires stack the persistent mesh is the parked CAGE — the level
     // views are derived (stack topology + grids store, saved via _mrData).
     // Serializing the level view here is exactly the old flatten-on-save bug.
@@ -1990,6 +1995,20 @@ export class LiteMesh extends SceneObjectData {
     const blob = this.wasm.Mesh_serialize(persistMesh)
     this._blobCache = {revision: this.meshRevision, blob}
     return blob
+  }
+
+  /** Serialize the mesh for an undo step, with every element at its index. The mesh log's
+   * steps name elements by index, so they only fit a mesh restored from such a blob. A
+   * project file must not hold one: older builds can't read it. */
+  serializeForUndo(): Uint8Array {
+    const persistMesh = this._multiresCage ?? this.mesh
+    persistMesh.serialize_temp = false // loading would drop the TEMP layers again
+    persistMesh.serialize_undo = true
+    try {
+      return this.wasm.Mesh_serialize(persistMesh)
+    } finally {
+      persistMesh.serialize_undo = false
+    }
   }
 
   /** VDM store blob for the save stream (empty = no store attached). The v2
@@ -2701,6 +2720,13 @@ export class LiteMesh extends SceneObjectData {
    * per-step GPU update). */
   markVertsMovedGPU(idxVec: unknown): void {
     ;(this.spatial as unknown as {markVertsMoved(v: never): void}).markVertsMoved(idxVec as never)
+  }
+
+  /** {@link markVertsMovedGPU} for a caller that holds plain indices, as undo data does. */
+  markVertsMoved(idx: number[]): void {
+    const out = this._intVecOut()
+    this.wasm.setBoundIntVector(out.vec as never, idx)
+    this.markVertsMovedGPU(out.vec)
   }
 
   /** Extrude the selected face region (creates the cap + bridge side-quads in the

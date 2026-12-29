@@ -45,7 +45,8 @@ export class LeafMeshTransList extends TransDataList<number, Vector3> {
 }
 
 interface LeafMeshUndoData {
-  data?: LeafMeshData
+  /** The mesh's `lib_id`. An undo that reloads the scene replaces the mesh itself. */
+  data: number
   verts: Int32Array
   co: Float64Array
 }
@@ -153,12 +154,13 @@ export const LeafMeshTransType: ITransDataType<number, Vector3, LeafMeshTransEle
       co[i * 3 + 2] = td.data2[2]
     }
 
-    return {data: list.data, verts, co}
+    return {data: list.data?.lib_id ?? -1, verts, co}
   },
 
   undo(ctx, undodata) {
-    const {data, verts, co} = undodata
-    if (data === undefined) {
+    const {verts, co} = undodata
+    const data = ctx.datalib.get(undodata.data)
+    if (!(data instanceof LeafMeshData)) {
       return
     }
 

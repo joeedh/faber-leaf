@@ -108,17 +108,17 @@ describe('mesh-blob container', () => {
 })
 
 /* Cross-language drift guard: the TS blob writer stamps MESH_FORMAT_VERSION, but
- * the C++ reader (serial::readMesh) validates against kMeshFormatVersion. If they
+ * the C++ writer (serial::writeMesh) stamps kMeshFileVersion on saved files. If they
  * drift, autosave blobs get mislabeled and migrate() runs the wrong upgrade path
  * on already-current bytes (the v3-over-v4 out-of-bounds read this replaces).
  * Parse the constant straight out of the C++ header so the two can never diverge
  * unnoticed. */
 describe('mesh format version parity with C++', () => {
-  test('MESH_FORMAT_VERSION matches serial::kMeshFormatVersion', () => {
+  test('MESH_FORMAT_VERSION matches serial::kMeshFileVersion', () => {
     const here = dirname(fileURLToPath(import.meta.url))
     const header = resolve(here, '../../sculptcore/source/mesh/mesh_serialize.h')
     const src = readFileSync(header, 'utf8')
-    const m = src.match(/kMeshFormatVersion\s*=\s*(\d+)/)
+    const m = src.match(/kMeshFileVersion\s*=\s*(\d+)/)
     expect(m).not.toBeNull()
     const cppVersion = Number(m![1])
     expect(MESH_FORMAT_VERSION).toBe(cppVersion)

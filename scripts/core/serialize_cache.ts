@@ -1,5 +1,5 @@
 /**
- * Shared opt-in flags for autosave serialization (plan §4–5 / M2–M3).
+ * Shared opt-in flags for autosave and undo serialization (plan §4–5 / M2–M3).
  *
  * Core owns the flags; downstream serializers (e.g. LiteMesh.serialize) read
  * them so core needn't import an addon. The collector / resolver below carry the
@@ -16,6 +16,22 @@ export function setSerializeCacheMode(on: boolean): void {
 
 export function getSerializeCacheMode(): boolean {
   return _useSerializeCache
+}
+
+let _serializeUndo = false
+
+/** Set while a file for the undo stack is written, see {@link getSerializeUndoMode}. */
+export function setSerializeUndoMode(on: boolean): void {
+  _serializeUndo = on
+}
+
+/**
+ * Whether the file being written is for the undo stack. A data block whose undo steps
+ * hold element indices has to keep every element at its index in such a file. Only the
+ * build that wrote the file reads it, so it can be in a form that saved files don't use.
+ */
+export function getSerializeUndoMode(): boolean {
+  return _serializeUndo
 }
 
 /** One mesh blob handed to the split serializer's collector. `raw` bytes are an

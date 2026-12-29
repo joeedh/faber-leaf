@@ -1,6 +1,6 @@
 # Turning an addon on or off while a project is open
 
-Status: stage 1 is done. The plan was reviewed once by an agent with fresh context.
+Status: stages 1 and 2 are done. The plan was reviewed once by an agent with fresh context.
 
 This plan fixes item W4 of the follow-up tasks in path.ux
 (documentation/plans/property-followup-tasks.md). It also fixes three other faults that were found while
@@ -96,21 +96,32 @@ Status: done.
 
 ## Stage 2: make undo survive a reload
 
-Status: not started.
+Status: done.
 
-- **Transforms.** Store the `lib_id` of the data block in the undo data of `LiteMeshTransType` and
-  `LeafMeshTransType`, and look it up through `ctx.datalib` on undo, as object transforms do.
-  - Drop `idxVec` from the LiteMesh undo data as well. It belongs to the old mesh, and can be built again
-    from `idx`.
-- **Mesh log.** First confirm the cause by comparing the element numbers before and after a reload.
-  - Then add a mode to the mesh serializer in `sculptcore` that keeps the numbers and the free slots, and use
-    it only for the copies that undo makes. Saved files keep their present form.
-  - Add a native test that serializes a mesh with free slots, reads it back, and undoes a logged step.
-  - The log also holds slots of the weight pool. The test includes a mesh with vertex weights.
-  - If the numbers cannot be kept, stop and ask. The alternative is to clear the undo history, which the user
-    would notice.
-- **LeafMesh and UV tools.** LeafMesh is renumbered when it is saved, and the UV tools keep element handles.
-  Test a LeafMesh delete, a UV edit, a reload and an undo. Fix it in this stage if it fails.
+- **Transforms.** The undo data of `LiteMeshTransType` and `LeafMeshTransType` holds the `lib_id` of the
+  data block, and undo looks it up through `ctx.datalib`.
+- **Cause of the crash.** A reload renumbered the elements. It also changed the order of the edges around a
+  vertex and of the faces around an edge, the order of the attributes, and the slots of the weight pool.
+  Attributes that an undone tool had set aside were lost. The mesh log depends on all of these.
+- **Mesh log.** `Mesh.serialize_undo` in `sculptcore` makes the serializer write an undo copy, which keeps
+  the numbers, the free slots, both orders and the attributes set aside.
+  - `createUndoFile` and the LiteMesh tools that keep a copy of the mesh use it. Saved files keep their form
+    and version.
+  - The log now finds attributes by name and type, and translates weight slots between pools.
+- **LeafMesh and UV tools.** The same problem was found by reading the code. UV undo refuses a mesh whose
+  `topoStamp` differs, and a reload reset the stamp, so it would have done nothing. The undo copies of both
+  mesh types now keep the stamp, and the LeafMesh copy keeps the handles and free slots.
+- **Cost.** For a LiteMesh of 334,178 vertices, measured with both engines:
+  - an undo copy takes about 0.4 s to write, and a saved file 1.3 to 1.4 s, because the copy uses the
+    faster compression;
+  - an undo copy takes 35 to 36 MB, and a saved file 19 MB. Undo files held in memory are larger than before.
+- **Tests.**
+  - sculptcore/tests/test_undo_reload.cc replays logged steps on a mesh and on its copy, also with vertex
+    weights and an attribute set aside.
+  - tests/integration/undo_reload.test.ts runs strokes, a symmetrize, moves and UV edits in the app, with
+    reloads between the undo steps. It runs on both backends.
+  - tests/unit/leafmesh/serialize.test.ts covers the LeafMesh undo copy.
+- Three faults that do not need a reload were found and left for later, as W27 to W29 of the task list.
 
 ## Stage 3: change addons through one function
 

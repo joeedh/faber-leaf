@@ -50,10 +50,10 @@ export class LiteMeshTransList extends TransDataList<number, Vector3> {
 }
 
 interface LiteMeshUndoData {
-  mesh?: LiteMesh
+  /** The mesh's `lib_id`. An undo that reloads the scene replaces the mesh itself. */
+  mesh: number
   idx: number[]
   cos: number[]
-  idxVec?: unknown
 }
 
 const applytemp = new Vector3()
@@ -115,21 +115,20 @@ export const LiteMeshTransType: ITransDataType<number, Vector3, LiteMeshTransEle
       idx.push(td.data1)
       cos.push(td.data2[0], td.data2[1], td.data2[2])
     }
-    return {mesh: list.mesh, idx, cos, idxVec: list.idxVec}
+    return {mesh: list.mesh?.lib_id ?? -1, idx, cos}
   },
 
   undo(ctx, undodata) {
-    const {mesh, idx, cos, idxVec} = undodata
-    if (!mesh) {
+    const {idx, cos} = undodata
+    const mesh = ctx.datalib.get(undodata.mesh)
+    if (!(mesh instanceof LiteMesh)) {
       return
     }
     for (let i = 0; i < idx.length; i++) {
       mesh.setVertCo(idx[i], cos[i * 3], cos[i * 3 + 1], cos[i * 3 + 2])
     }
     mesh.recalcNormals()
-    if (idxVec) {
-      mesh.markVertsMovedGPU(idxVec)
-    }
+    mesh.markVertsMoved(idx)
     mesh.regenBounds()
     window.redraw_viewport()
   },

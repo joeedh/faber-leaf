@@ -27,6 +27,7 @@ import {
   SceneObjectData,
   SelMask,
   Vector3,
+  getSerializeUndoMode,
 } from '@framework/api'
 import type {
   AssertExtends,
@@ -192,7 +193,7 @@ leafmesh.LeafMeshData {
 
   /** The `_data` blob: authoritative columns only, see serialize.ts. */
   serialize(): Uint8Array {
-    return serializeLeafMesh(this.mesh)
+    return serializeLeafMesh(this.mesh, getSerializeUndoMode())
   }
 
   loadSTRUCT(reader: nstructjs.StructReader<this>): void {

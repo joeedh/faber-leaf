@@ -65,6 +65,7 @@ import {
   recoverBlockHeader,
 } from './missing_addon'
 import {runFileMigrations} from './file_migrations'
+import {setSerializeUndoMode} from './serialize_cache'
 import {getAppState} from './app_instance'
 import './app_ops.js'
 import {BinWriter} from 'nstructjs'
@@ -1296,7 +1297,12 @@ export class AppState {
       save_settings: false,
     }
 
-    return this.createFile(args)
+    setSerializeUndoMode(true)
+    try {
+      return this.createFile(args)
+    } finally {
+      setSerializeUndoMode(false)
+    }
   }
 
   destroy(): void {
