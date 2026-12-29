@@ -75,7 +75,6 @@ const EVAL = `(async () => {
         brushSettings: {strength: 1},
       })
 
-    await exec('litemesh.generate_uv()')
     ctx().scene.switchToolMode('sculptcore')
     _sculptcoreStrokeTester.frameMeshInCamera()
 
@@ -98,6 +97,7 @@ const EVAL = `(async () => {
       const uvs = source.getUVs(0, source.listUVElements(0))
       return uvs.reduce((sum, uv, i) => sum + (1 + (i % 97)) * uv, 0)
     }
+    await exec('litemesh.generate_uv()')
     r.uvs = [lookUVs()]
     for (const step of [resetUVs, addLight, undo, undo, redo]) {
       await step()
