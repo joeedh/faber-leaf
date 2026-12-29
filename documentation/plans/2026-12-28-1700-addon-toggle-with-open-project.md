@@ -1,0 +1,199 @@
+# Turning an addon on or off while a project is open
+
+Status: planned, and reviewed once by an agent with fresh context. No stage has started.
+
+This plan fixes item W4 of the follow-up tasks in path.ux
+(documentation/plans/property-followup-tasks.md). It also fixes three other faults that were found while
+reproducing W4, because the fix for W4 would run into them.
+
+## What goes wrong today
+
+Every fault in this section was reproduced in the app on 2026-12-28, on commit `c7b215d1`.
+
+### Addons and the open project
+
+- **Turning an addon on does not bring its data back.** A project that holds LeafMesh data is opened
+  while the `leafmesh` addon is off. The mesh becomes a `MissingDataBlock` and the tool mode a
+  `MissingToolMode`. Turning the addon on changes neither.
+  - Opening the project again brings the mesh back, but the tool mode stays a `MissingToolMode` until
+    the app restarts.
+  - The cause is the stand-in that `registerMissingStructGlobally` puts in the global nstructjs manager.
+    `AddonAPI.register` calls `nstructjs.register`, which returns early when the name is taken.
+- **Turning an addon off can make the project impossible to save.** `AddonAPI.unregister` removes the
+  structs, but the open project still holds objects of those classes.
+  - With LeafMesh data in the project, `createFile` throws `Unknown struct leafmesh.LeafMeshToolMode`.
+  - With a UV editor open, `createFile` throws `Unknown struct uveditor.UVEditor`.
+
+### Undo after the project has been reloaded from memory
+
+A tool without its own undo (`light.new` is one) saves the project in memory and loads that copy on undo.
+This replaces every data block. Two kinds of older undo step do not survive that, with no addon change
+involved:
+
+- **Dynamic topology strokes.** On `litemesh-cube`: make a stroke with dynamic topology on, add a light,
+  and undo twice. The second undo aborts inside the engine and leaves the mesh half changed.
+  - The most likely cause is numbering. `Mesh_serialize` renumbers the elements without gaps, and the mesh
+    log finds elements by their old numbers.
+  - A stroke that does not change the topology undoes correctly.
+- **Moved vertices.** Select all vertices, move them, add a light, and undo twice. The second undo throws
+  `Cannot read properties of undefined (reading 'setVertCo')`, and the vertices stay where they were.
+  - `LiteMeshTransType` keeps the mesh object itself in its undo data, and that object is gone.
+  - `LeafMeshTransType` does the same. That case has been read in the code but not run.
+
+### The engine is loaded again each time `litemesh` is turned on
+
+- `register` in addons/builtin/litemesh/src/main.ts calls `loadWasm()`, which creates a new engine with
+  its own memory each time. The mesh log stays in the engine it was made in.
+- After turning the addon off and on once and waiting a few seconds, a new stroke changes nothing.
+- After turning it off and on twice, undoing a stroke throws `memory access out of bounds` or hangs the
+  app.
+
+## Approach
+
+- An addon is turned on or off in three steps: save the project in memory, change the addon, and load the
+  copy back.
+- The copy is made with `createUndoFile` and loaded with `loadUndoFile`, which tools without their own undo
+  already use.
+- Loading reads each object as its real class or as a placeholder, depending on what is registered at
+  that moment. This makes the same steps correct in both directions.
+- `loadUndoFile` keeps the undo history, the screens, the file name and the save handle.
+- The change is only as safe as undo after a reload, so stage 2 comes before it.
+
+### Why older undo steps stay valid
+
+- The checkbox in the settings editor changes the addon through an undoable tool (`DataPathSetOp`).
+  Undoing that step runs the same change in the other direction, so an older step is reached only after the
+  addon is back in its earlier state.
+- Three routes do not have this protection, and stages 3 and 4 deal with them: other app instances on the
+  page, uninstalling, and code that calls `addonManager` directly.
+
+### What the prototype showed
+
+The prototype wrapped `addonManager.enable` and `disable` from a test script. No app code was changed.
+
+| Case                                                                                 | Result                                                                     |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| LeafMesh off, then on                                                                | The mesh comes back as its own class, and the project saves in both states |
+| Project opened with `leafmesh` never turned on since the app started, then turned on | The mesh comes back                                                        |
+| Checkbox off, undo, redo, on, undo                                                   | The addon, the saved setting and the mesh follow each step                 |
+| Two strokes, turn `leafmesh` on, undo twice, redo twice                              | The vertex sums match the originals exactly                                |
+| Two strokes, turn `litemesh` off and on once, undo twice, redo twice                 | The vertex sums match the originals exactly                                |
+| The same with `litemesh` off and on twice                                            | Crash or hang, see above                                                   |
+
+Saving and loading the 1.5 MB test project took about 0.4 s in total.
+
+## Stage 1: load the engine once
+
+Status: not started.
+
+- Call `getWasm()` instead of `loadWasm()` in `register`. It returns the engine that is already loaded.
+- Check that the first call still happens after `--backend` has been read.
+- Test: turn `litemesh` off and on twice, with a wait after each. Undo and redo older strokes, then make a
+  new one. `getWasmImmediate()` returns the same object throughout.
+
+## Stage 2: make undo survive a reload
+
+Status: not started.
+
+- **Transforms.** Store the `lib_id` of the data block in the undo data of `LiteMeshTransType` and
+  `LeafMeshTransType`, and look it up through `ctx.datalib` on undo, as object transforms do.
+  - Drop `idxVec` from the LiteMesh undo data as well. It belongs to the old mesh, and can be built again
+    from `idx`.
+- **Mesh log.** First confirm the cause by comparing the element numbers before and after a reload.
+  - Then add a mode to the mesh serializer in `sculptcore` that keeps the numbers and the free slots, and use
+    it only for the copies that undo makes. Saved files keep their present form.
+  - Add a native test that serializes a mesh with free slots, reads it back, and undoes a logged step.
+  - The log also holds slots of the weight pool. The test includes a mesh with vertex weights.
+  - If the numbers cannot be kept, stop and ask. The alternative is to clear the undo history, which the user
+    would notice.
+- **LeafMesh and UV tools.** LeafMesh is renumbered when it is saved, and the UV tools keep element handles.
+  Test a LeafMesh delete, a UV edit, a reload and an undo. Fix it in this stage if it fails.
+
+## Stage 3: change addons through one function
+
+Status: not started.
+
+- Add `setAddonEnabled(id, enabled)` in a new file, scripts/core/addon_toggle.ts. `addonManager.enable` and
+  `disable` stay as they are, for use before a project exists.
+- The function does these things in order:
+  1. If no project is open, call the manager and return.
+  2. When turning off, switch every open editor of that addon, in all screens, to another editor the area
+     already has or to the 3D view. Remove the addon's editors from the area's list.
+  3. Save every mounted app instance with `createUndoFile`, because the class registries are shared by the
+     page. If saving fails, leave the addon alone and return an error.
+  4. When turning on, take every stand-in out of the global manager and keep them in a list.
+  5. Call the manager.
+  6. Load each copy back, also when the manager reported a failure.
+  7. Put back each stand-in whose name is still free. A `MissingToolOp` in the undo history may be the only
+     thing that uses it, and the copy does not contain the history.
+- If loading throws, change the addon back and load the copy again. `loadUndoFile` takes its screens from the
+  current `datalib`, which the failed load has replaced, so the function keeps the screens itself.
+- The function checks `addonManager.isEnabled` rather than `ok` to learn the state. `disable` can return
+  `ok: false` when the addon is already off.
+- Loading is skipped when turning on if there were no stand-ins and no placeholders in the project. Both have
+  to be checked: an addon that was never turned on has its structs registered when its module is imported, so
+  it can have placeholders and no stand-in.
+- **An addon whose engine is not loaded yet.** Boot tasks run only in `start()`. If `litemesh` was off at
+  startup, its engine is not ready when the checkbox turns it on, and the copy cannot be loaded.
+  - Run the boot tasks that the addon registered, and load the copy when they finish.
+  - The project must not be edited or saved in between. Block input and autosave during the wait.
+- Refuse to turn an addon on while the project has a `MissingDataBlock` with `_legacyStructIds` set. The
+  message asks the user to turn the addon on first and then open the file.
+- With several app instances, clear the undo history of the others. The change is not a step in their history.
+- Call the function from the `enabled` checkbox in scripts/core/settings.ts. `DataPathSetOp.undo` only logs
+  errors, so a change that fails during undo is shown to the user from here.
+- Call `syncEnabledFlags()` after the settings are read again from disk, so that the checkbox shows the
+  real state.
+
+## Stage 4: the other callers
+
+Status: not started.
+
+- **Uninstalling.** `uninstall` goes through the function. It cannot be undone, so it also clears the undo
+  history of every instance, and the confirmation text says so.
+  - Wait for `toolstack.idle()` and clear the history before the addon is turned off. Afterwards the mesh log
+    is no longer registered for clearing.
+  - Add a root step after clearing, as opening a file does.
+- **Installing.** `loadInstalledAddons` imports the module before it enables the addon, and
+  `inlineRegister` skips a class while its stand-in exists. Take the stand-ins out before the import and put
+  back the free names after it. Then turn the addon on through the function.
+- **Mounting a second app instance.** `settings._loadAddons` can change addons while the first instance has a
+  project open. It uses the function in that case.
+- **`handleArgv`, `unload` and a late `registerBuiltin`.** Check whether each can run with a project open, and
+  write the answer here.
+
+## Stage 5: tests and records
+
+Status: not started. The tests of stages 1 to 4 land with their stages.
+
+- Add tests/integration/addon_toggle.test.ts. It covers every row of the prototype table, plus:
+  - the project saves after each change, with its tool stack;
+  - an addon whose `register` throws leaves the project as it was;
+  - a copy that fails to load keeps the screens;
+  - `uv_editor` is turned off while a UV editor is open;
+  - `litemesh` is off at startup and is then turned on;
+  - two app instances.
+- Run each case on the old build first. List here the cases that pass on both builds.
+- Update the header comment of scripts/core/missing_addon.ts and documentation/addons.md.
+- Tick the items in the path.ux task list.
+
+## Not covered
+
+- The tool mode that was active before an addon was turned off is not selected again when it returns.
+- A `MissingToolOp` in the undo history stays one. The real tool would refuse undo anyway, because it was read
+  from a file.
+- An editor that was dropped because its addon was off does not come back.
+- `addonManager.enable` and `disable` stay unsafe while a project is open. Their doc comments will name
+  `setAddonEnabled`.
+
+## Review
+
+The first draft was reviewed on 2026-12-28. These findings changed the plan:
+
+- The crash after two changes of `litemesh` came from two engines. The draft suspected the mesh log code.
+- Undo of dynamic topology strokes and of moved vertices breaks after any reload. The draft claimed that
+  the user loses nothing.
+- Editors moved into the same stage as the new function, because the project cannot be saved without that part.
+- Stand-ins are put back after loading. The draft would have made a project with a `MissingToolOp` impossible
+  to save.
+- Replacing a `MissingToolOp` with its real tool was dropped, because it gains the user nothing.
