@@ -377,6 +377,48 @@ function registerMissingStructGlobally(clsname: string, fileSchema: FileSchema):
   manager.struct_ids[fileSchema.id] = fileSchema
 }
 
+/** A struct that stands in for one of an addon that is not loaded. */
+export interface StandInStruct {
+  schema: FileSchema
+  cls: unknown
+}
+
+/**
+ * Takes every stand-in out of the global manager and returns them. A stand-in holds the
+ * name of the addon's own class, so the addon cannot register it while the stand-in is there.
+ */
+export function takeStandInStructs(): StandInStruct[] {
+  const manager = getManager()
+  const taken: StandInStruct[] = []
+
+  for (const [name, cls] of Object.entries(manager.struct_cls)) {
+    if (!(cls as Record<symbol, boolean>)[PARSE_STRUCTS_DUMMY]) {
+      continue
+    }
+
+    const schema = manager.structs[name]
+    taken.push({schema, cls})
+    delete manager.structs[name]
+    delete manager.struct_cls[name]
+    delete manager.struct_ids[schema.id]
+  }
+
+  return taken
+}
+
+/** Puts back each stand-in whose name is still free. */
+export function putBackStandInStructs(standIns: StandInStruct[]): void {
+  const manager = getManager()
+
+  for (const {schema, cls} of standIns) {
+    if (!(schema.name in manager.structs)) {
+      manager.structs[schema.name] = schema
+      manager.struct_cls[schema.name] = cls
+      manager.struct_ids[schema.id] = schema
+    }
+  }
+}
+
 /**
  * Preserve the *file's* schema for every struct this build does not know, so the
  * next `write_scripts()` re-emits them and a later load (with the owning addon

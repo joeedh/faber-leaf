@@ -126,13 +126,18 @@ export class AutosaveManager {
     return this.state.toolstack.activeHandler === undefined
   }
 
+  /** Whether an addon is being changed, while the open project cannot be saved correctly. */
+  private isLocked(): boolean {
+    return this.state.documentLocked
+  }
+
   private isDirty(): boolean {
     return this.state.changeId !== this.lastSavedChangeId
   }
 
   private async tick(): Promise<void> {
     try {
-      if (this.enabled() && !this.saving && this.isIdle() && this.isDirty()) {
+      if (this.enabled() && !this.saving && !this.isLocked() && this.isIdle() && this.isDirty()) {
         await this.runAutosave('auto')
       }
     } catch (err) {
@@ -145,7 +150,7 @@ export class AutosaveManager {
 
   /** Force an autosave now (e.g. on window blur / before quit). */
   async saveNow(): Promise<AutosaveLatest | undefined> {
-    if (!this.enabled() || this.saving) return undefined
+    if (!this.enabled() || this.saving || this.isLocked()) return undefined
     return this.runAutosave('manual')
   }
 

@@ -21,7 +21,7 @@
 
 import type {AddonAPI, IAddon, IAddonDefine} from '@framework/api'
 import {getArg} from '@framework/api'
-import {getWasm} from '@sculptcore/api/api'
+import {getWasm, getWasmImmediate} from '@sculptcore/api/api'
 import {BoxModelToolMode} from './boxmodel.js'
 import {LITEMESH_FEATURE_FLAGS} from './feature_flags.js'
 import * as litemesh from './index.js'
@@ -59,9 +59,13 @@ export function register(api: AddonAPI<IAddon>) {
   // Loading starts here so that a disabled litemesh never pays for it. `getWasm`
   // loads one engine per page: meshes and the mesh log hold pointers into it.
   const engineReady = getWasm()
-  api.registerBootTask(async () => {
-    await engineReady
-  }, 'litemesh: sculptcore engine')
+  api.registerBootTask(
+    async () => {
+      await engineReady
+    },
+    'litemesh: sculptcore engine',
+    () => getWasmImmediate() !== undefined
+  )
 
   api.registerUndoStorage(() => SculptPaintOp.resetMeshLog(), 'litemesh: mesh log')
 

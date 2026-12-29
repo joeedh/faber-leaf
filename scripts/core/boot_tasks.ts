@@ -11,11 +11,20 @@
 
 export type BootTask = () => Promise<void>
 
-const tasks = new Map<BootTask, string>()
+interface BootTaskEntry {
+  label: string
+  isDone?: () => boolean
+  settled: boolean
+}
 
-/** `label` names the task in the console when it fails. */
-export function registerBootTask(fn: BootTask, label: string): void {
-  tasks.set(fn, label)
+const tasks = new Map<BootTask, BootTaskEntry>()
+
+/**
+ * `label` names the task in the console when it fails. `isDone` says that there is
+ * nothing to wait for, as when an addon is turned on again and its engine is loaded.
+ */
+export function registerBootTask(fn: BootTask, label: string, isDone?: () => boolean): void {
+  tasks.set(fn, {label, isDone, settled: false})
 }
 
 export function unregisterBootTask(fn: BootTask): void {
@@ -23,21 +32,33 @@ export function unregisterBootTask(fn: BootTask): void {
 }
 
 export function listBootTasks(): readonly string[] {
-  return [...tasks.values()]
+  return [...tasks.values()].map((entry) => entry.label)
+}
+
+function isPending(entry: BootTaskEntry): boolean {
+  return !entry.settled && !entry.isDone?.()
+}
+
+/** Whether a registered task has not run yet and has something to wait for. */
+export function hasPendingBootTasks(): boolean {
+  return [...tasks.values()].some(isPending)
 }
 
 /**
- * Runs every registered task concurrently and resolves once all have settled.
+ * Runs every pending task concurrently and resolves once all have settled.
  * Tasks registered while this is running are not picked up — call it again.
  */
 export async function runBootTasks(): Promise<void> {
-  const pending = [...tasks].map(async ([fn, label]) => {
+  const pending = [...tasks].filter(([, entry]) => isPending(entry))
+  const runs = pending.map(async ([fn, entry]) => {
     try {
       await fn()
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error(`boot task "${label}" failed:`, err)
+      console.error(`boot task "${entry.label}" failed:`, err)
+    } finally {
+      entry.settled = true
     }
   })
-  await Promise.all(pending)
+  await Promise.all(runs)
 }

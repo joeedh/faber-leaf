@@ -14,7 +14,18 @@ import {Menu} from '../path.ux/scripts/widgets/ui_menu'
  */
 export interface AddonOpResult {
   ok: boolean
-  reason?: 'unknown' | 'missing-dep' | 'register-threw' | 'has-dependents' | 'unregister-threw' | 'force-disabled'
+  reason?:
+    | 'unknown'
+    | 'missing-dep'
+    | 'register-threw'
+    | 'has-dependents'
+    | 'unregister-threw'
+    | 'force-disabled'
+    // from setAddonEnabled in core/addon_toggle
+    | 'busy'
+    | 'legacy-data'
+    | 'save-failed'
+    | 'load-failed'
   dependents?: AddonRecord<IAddon>[]
   message?: string
   error?: unknown
@@ -576,6 +587,9 @@ export class AddonManager {
    * Enables an addon and all of its (transitive) dependencies first. Idempotent.
    * Returns {ok:false} with a reason if a dependency is missing or the addon's
    * register() throws (in which case it is rolled back).
+   *
+   * Does not touch an open project, whose data of this addon would stay
+   * placeholders. With a project open, use `setAddonEnabled` in core/addon_toggle.
    */
   enable(id: string): AddonOpResult {
     if (isForceDisabled(id)) {
@@ -621,8 +635,22 @@ export class AddonManager {
   }
 
   /**
+   * The enabled addons that require this one. Only *required* dependents block
+   * turning it off. An optional dependent that did would make "optional" mean
+   * nothing at the one moment it is tested. See P14 §10.2 D3.
+   */
+  enabledDependents(id: string): AddonRecord<IAddon>[] {
+    return this.addons.filter(
+      (r) => r.enabled && r.manifest?.id !== id && (r.manifest?.dependencies ?? []).includes(id)
+    )
+  }
+
+  /**
    * Disables an addon. BLOCKED (returns {ok:false}) when other *enabled* addons
    * depend on it — the message names the dependents. Idempotent.
+   *
+   * Does not touch an open project, which could then no longer be saved. With a
+   * project open, use `setAddonEnabled` in core/addon_toggle.
    */
   disable(id: string): AddonOpResult {
     const rec = this.idmap.get(id)
@@ -633,12 +661,7 @@ export class AddonManager {
       return {ok: true}
     }
 
-    // Only *required* dependents block. An optional dependent that blocked its
-    // optional dependency from being turned off would make "optional" mean
-    // nothing at the one moment it is tested. See P14 §10.2 D3.
-    const dependents = this.addons.filter(
-      (r) => r.enabled && r !== rec && (r.manifest?.dependencies ?? []).includes(id)
-    )
+    const dependents = this.enabledDependents(id)
     if (dependents.length > 0) {
       const names = dependents.map((r) => r.manifest?.name ?? r.name).join(', ')
       const message = `Cannot disable "${rec.manifest?.name ?? rec.name}": still required by ${names}. Disable those first.`

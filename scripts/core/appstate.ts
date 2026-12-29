@@ -159,6 +159,8 @@ export class AppState {
   datalib: Library
   ignoreEvents: boolean
   modalFlag: number
+  /** Set while an addon that was turned on loads something. The document must not be edited or saved then. */
+  documentLocked: boolean
   three_scene: unknown
   three_renderer: unknown
   playing: boolean
@@ -196,6 +198,7 @@ export class AppState {
     this.ignoreEvents = false
 
     this.modalFlag = 0
+    this.documentLocked = false
 
     this.three_scene = undefined
     this.three_renderer = undefined

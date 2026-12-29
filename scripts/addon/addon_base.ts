@@ -375,8 +375,8 @@ export class AddonAPI<T> {
    * awaits every registered task after the enable pass, so nothing reads a
    * file or builds the UI before it lands. Rejections are reported, not fatal.
    */
-  registerBootTask(fn: BootTask, label: string): void {
-    registerBootTask(fn, label)
+  registerBootTask(fn: BootTask, label: string, isDone?: () => boolean): void {
+    registerBootTask(fn, label, isDone)
     this._undoRegistrations.push(() => unregisterBootTask(fn))
   }
 

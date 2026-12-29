@@ -1,6 +1,6 @@
 # Turning an addon on or off while a project is open
 
-Status: stages 1 and 2 are done. The plan was reviewed once by an agent with fresh context.
+Status: stages 1 to 3 are done. The plan was reviewed once by an agent with fresh context.
 
 This plan fixes item W4 of the follow-up tasks in path.ux
 (documentation/plans/property-followup-tasks.md). It also fixes three other faults that were found while
@@ -125,7 +125,7 @@ Status: done.
 
 ## Stage 3: change addons through one function
 
-Status: not started.
+Status: done.
 
 - Add `setAddonEnabled(id, enabled)` in a new file, scripts/core/addon_toggle.ts. `addonManager.enable` and
   `disable` stay as they are, for use before a project exists.
@@ -159,6 +159,29 @@ Status: not started.
 - Call `syncEnabledFlags()` after the settings are read again from disk, so that the checkbox shows the
   real state.
 
+What differs from the list above:
+
+- The project is saved before the editors are closed. The copy holds no screens, so the editors are not in the
+  way, and a save that fails leaves everything as it was.
+- A boot task can say that it has nothing to wait for. `litemesh` does so once its engine is loaded, so the
+  change waits only the first time.
+- With the `faber-leaf` distribution the engine is loaded even if the user has turned `litemesh` off, because
+  the settings are applied after the boot tasks. The test for the wait therefore gives `leafmesh` a slow boot
+  task.
+- Loading is skipped only if no block type is missing from the project either.
+- The history of the other instances is cleared without `clearUndoStorage`. All instances share the mesh log,
+  and the active one still needs it. Their history starts again with a root step.
+- The copy has the current file version, so loading it would drop `_legacyStructIds`. The function sets the mark
+  again.
+- If a change is reverted because loading failed, the editors that were closed stay closed.
+- The test found another fault in scripts/core/settings.ts. When a settings file existed at startup, the stored
+  flag of an addon did not follow the checkbox, because the state that changes are compared with shared its
+  objects with the settings. It is a separate copy now.
+  Entries of addons that this build does not have are dropped from both at startup, so they stay on disk.
+
+Tests: tests/integration/addon_toggle.test.ts. All eight cases fail on the build before this stage. The strokes
+case runs on both backends.
+
 ## Stage 4: the other callers
 
 Status: not started.
@@ -178,9 +201,10 @@ Status: not started.
 
 ## Stage 5: tests and records
 
-Status: not started. The tests of stages 1 to 4 land with their stages.
+Status: the integration test exists since stage 3. The rest is not started. The tests of stages 1 to 4 land with
+their stages.
 
-- Add tests/integration/addon_toggle.test.ts. It covers every row of the prototype table, plus:
+- Check that tests/integration/addon_toggle.test.ts covers every row of the prototype table, plus:
   - the project saves after each change, with its tool stack;
   - an addon whose `register` throws leaves the project as it was;
   - a copy that fails to load keeps the screens;
@@ -197,7 +221,7 @@ Status: not started. The tests of stages 1 to 4 land with their stages.
 - A `MissingToolOp` in the undo history stays one. The real tool would refuse undo anyway, because it was read
   from a file.
 - An editor that was dropped because its addon was off does not come back.
-- `addonManager.enable` and `disable` stay unsafe while a project is open. Their doc comments will name
+- `addonManager.enable` and `disable` stay unsafe while a project is open. Their doc comments name
   `setAddonEnabled`.
 
 ## Review

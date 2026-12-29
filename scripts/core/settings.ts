@@ -1,7 +1,8 @@
 import {util, nstructjs, DataAPI, DataStruct} from '../path.ux/scripts/pathux.js'
 import {registerDataAPI} from '../data_api/api_define_registry.js'
 import {BrushSets, setBrushSet} from '../brush/brush'
-import addonManager from '../addon/addon.js'
+import addonManager, {type AddonOpResult} from '../addon/addon.js'
+import {setAddonEnabled} from './addon_toggle'
 import {getAppStorage} from './app_storage'
 import {APP_KEY_NAME} from './const'
 import {registerSyncTarget, noteLocalWrite} from './storage_sync'
@@ -264,25 +265,33 @@ AppSettings {
 
     const ast = api.mapStruct(AddonSettings, true)
     ast.bool('enabled', 'enabled', 'Enabled').on('change', function (this: {dataref: AddonSettings}, val: unknown) {
-      // AddonSettings.name is the manifest id. Route through the manager so
-      // dependencies are auto-enabled and disabling a depended-on addon is
-      // blocked with a message.
-      const id = this.dataref.name
-      const result = val ? addonManager.enable(id) : addonManager.disable(id)
+      // AddonSettings.name is the manifest id
+      const {dataref} = this
+      const id = dataref.name
 
-      if (!result.ok && result.message) {
-        window.alert?.(result.message)
+      // Undo gets here as well, and only logs errors, so a failure is shown from here
+      const finish = (result: AddonOpResult) => {
+        if (!result.ok && result.message) {
+          window.alert?.(result.message)
+        }
+
+        // Reconcile every persisted flag to the real enabled state — a blocked
+        // toggle snaps the checkbox back, and an enable that pulled deps on marks
+        // those deps enabled too.
+        const settings = peekAppState()?.settings as AppSettings | undefined
+        if (settings) {
+          settings.syncEnabledFlags()
+          settings.save()
+        } else {
+          dataref.enabled = addonManager.isEnabled(id)
+        }
       }
 
-      // Reconcile every persisted flag to the real enabled state — a blocked
-      // toggle snaps the checkbox back, and an enable that pulled deps on marks
-      // those deps enabled too.
-      const settings = peekAppState()?.settings as AppSettings | undefined
-      if (settings) {
-        settings.syncEnabledFlags()
-        settings.save()
+      const result = setAddonEnabled(id, !!val)
+      if (result instanceof Promise) {
+        void result.then(finish)
       } else {
-        this.dataref.enabled = addonManager.idmap.get(id)?.enabled ?? false
+        finish(result)
       }
     })
 
@@ -363,6 +372,11 @@ AppSettings {
     //this.screens = json.screens;
   }
 
+  /** The settings as plain JSON that shares no objects with them. */
+  private snapshot(): AppSettingsJSON {
+    return JSON.parse(JSON.stringify(this.toJSON())) as AppSettingsJSON
+  }
+
   save(): void {
     // eslint-disable-next-line no-console
     console.log(util.termColor('Saving settings', 'green'))
@@ -380,11 +394,10 @@ AppSettings {
       const json = JSON.parse(committed) as AppSettingsJSON
       if (JSON.stringify(json) !== JSON.stringify(mine)) {
         this.loadJSON(json)
+        this.syncEnabledFlags()
       }
-      this._baseline = json
-    } else {
-      this._baseline = mine
     }
+    this._baseline = this.snapshot()
     noteLocalWrite(SETTINGS_KEY)
   }
 
@@ -401,7 +414,9 @@ AppSettings {
       return
     }
     this.loadJSON(json)
-    this._baseline = json
+    // the other instance may have changed an addon that this one still has on or off
+    this.syncEnabledFlags()
+    this._baseline = this.snapshot()
     try {
       setBrushSet(this.brushSet)
     } catch (error) {
@@ -421,6 +436,8 @@ AppSettings {
     for (const k of Object.keys(this.addonSettings)) {
       if (!validIds.has(k)) {
         delete this.addonSettings[k]
+        // not a change by the user, so a save keeps the entry that is on disk
+        delete this._baseline?.addonSettings[k]
       }
     }
 
@@ -484,7 +501,7 @@ AppSettings {
     }
 
     this.loadJSON(json)
-    this._baseline = json
+    this._baseline = this.snapshot()
 
     try {
       setBrushSet(this.brushSet)

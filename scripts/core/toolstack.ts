@@ -155,6 +155,11 @@ export class AppToolStack extends ToolStack<ToolContext> {
     clearUndoStorage()
   }
 
+  /** Empties the stack but keeps the undo storage, which every app instance on the page shares. */
+  dropSteps(ctx?: ToolContext): void {
+    super.reset(ctx)
+  }
+
   _syncSettings(ctx: ToolContext = this.ctx): this {
     const settings = ctx.settings
 
