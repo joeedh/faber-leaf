@@ -445,7 +445,8 @@ export class GpuStrokeController {
         for (let j = 0; j < 3; j++) {
           const e = Math.abs(got[s * 3 + j] - co[v * 3 + j])
           maxErr = Math.max(maxErr, e)
-          if (e > 1e-6) {
+          // written so that NaN counts as bad
+          if (!(e <= 1e-6)) {
             bad++
             break
           }

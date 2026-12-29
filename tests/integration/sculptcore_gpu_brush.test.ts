@@ -22,6 +22,9 @@
  *    sculptcore/tests/webgpu/replay.mjs (Dawn), proving the app uploaded the
  *    same bytes the kernel contract expects.
  *
+ * A second scene repeats the strict gates after two strokes with dynamic
+ * topology, which leave gaps in the element numbers.
+ *
  * Prerequisites (else self-skips, logged): a resolvable NW.js + the app bundle
  * (`pnpm build`). The native leg needs the N-API addon (`make.mjs build node`).
  * The replay gate needs `sculptcore/build/wgsl_ts/` (`make.mjs codegen`).
@@ -71,8 +74,29 @@ interface GpuBrushTestResult {
   grabWorldMoved?: boolean
   grabWorldUndoMaxDiff?: number | null
   grabShadowDivergences?: number
-  stats?: {dabs: number; dispatches: number; tripwireTripped: boolean}
+  stats?: {dabs: number; dispatches: number; elemCount: number; tripwireTripped: boolean}
+  /** Live vertices of the mesh, set by GAP_EVAL. */
+  vertCount?: number
 }
+
+const PARITY_EVAL = '__gpuBrushTest({runShadow: true, capture: true})'
+
+const GAP_EVAL = `(async () => {
+  const {ctx} = _appstate
+  ctx.scene.switchToolMode('sculptcore')
+  _sculptcoreStrokeTester.frameMeshInCamera()
+  for (const y of [0.45, 0.55]) {
+    const {redrawPromise} = await _sculptcoreStrokeTester.runStroke({
+      points       : [[0.45, y], [0.55, y]],
+      radius       : 150,
+      dyntopo      : {edgeSizePercent: 8},
+      brushSettings: {strength: 1},
+    })
+    await redrawPromise
+  }
+  const result = await __gpuBrushTest({runShadow: true})
+  result.vertCount = ctx.object.data.mesh.v.count
+})()`
 
 function resolveNwjsExe(): string | undefined {
   try {
@@ -87,7 +111,7 @@ function resolveNwjsExe(): string | undefined {
   }
 }
 
-function runGpuBrushTest(nwExe: string, backend: 'wasm' | 'native'): GpuBrushTestResult {
+function runGpuBrushTest(nwExe: string, backend: 'wasm' | 'native', evalCode: string): GpuBrushTestResult {
   const out = Path.join(fs.mkdtempSync(Path.join(os.tmpdir(), 'scgpubrush-')), `${backend}.json`)
   execFileSync(
     nwExe,
@@ -103,7 +127,7 @@ function runGpuBrushTest(nwExe: string, backend: 'wasm' | 'native'): GpuBrushTes
       '--scene-arg',
       'subdiv=32',
       '--eval',
-      '__gpuBrushTest({runShadow: true, capture: true})',
+      evalCode,
       '--dump',
       out,
       '--exit',
@@ -146,7 +170,7 @@ maybe.each(backendTable(backends))('sculptcore GPU brush parity (%s)', (backend)
   let r: GpuBrushTestResult
 
   beforeAll(() => {
-    r = runGpuBrushTest(nwExe!, backend)
+    r = runGpuBrushTest(nwExe!, backend, PARITY_EVAL)
   }, 240000)
 
   test('driver ran on the GPU path', () => {
@@ -225,4 +249,37 @@ maybe.each(backendTable(backends))('sculptcore GPU brush parity (%s)', (backend)
     },
     180000
   )
+})
+
+maybe.each(backendTable(backends))('sculptcore GPU brush after dynamic topology (%s)', (backend) => {
+  let r: GpuBrushTestResult
+
+  beforeAll(() => {
+    r = runGpuBrushTest(nwExe!, backend, GAP_EVAL)
+  }, 240000)
+
+  test('the strokes ran on the GPU, on a mesh with gaps in its numbers', () => {
+    expect(r.error ?? null).toBeNull()
+    expect(r.skipped ?? null).toBeNull()
+    expect(r.stats!.dispatches).toBeGreaterThan(0)
+    expect(r.stats!.elemCount).toBeGreaterThan(r.vertCount!)
+  })
+
+  test('both brushes match the CPU, and undo restores the mesh', () => {
+    expect(r.worldMoved).toBe(true)
+    expect(r.worldParityMaxDiff).toBeLessThan(1e-5)
+    expect(r.worldUndoMaxDiff).toBe(0)
+    expect(r.grabWorldMoved).toBe(true)
+    expect(r.grabWorldParityMaxDiff).toBeLessThan(1e-5)
+    expect(r.grabWorldUndoMaxDiff).toBe(0)
+    expect(r.undoMaxDiff).toBe(0)
+    expect(r.redoMaxDiff).toBe(0)
+  })
+
+  test('the shadow and scatter checks agree', () => {
+    expect(r.shadowDivergences).toBe(0)
+    expect(r.grabShadowDivergences).toBe(0)
+    expect(r.selfCheck?.checked).toBe(true)
+    expect(r.selfCheck?.badCorners).toBe(0)
+  })
 })
