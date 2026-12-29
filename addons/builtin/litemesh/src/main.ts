@@ -21,7 +21,7 @@
 
 import type {AddonAPI, IAddon, IAddonDefine} from '@framework/api'
 import {getArg} from '@framework/api'
-import {loadWasm} from '@sculptcore/api/api'
+import {getWasm} from '@sculptcore/api/api'
 import {BoxModelToolMode} from './boxmodel.js'
 import {LITEMESH_FEATURE_FLAGS} from './feature_flags.js'
 import * as litemesh from './index.js'
@@ -48,17 +48,17 @@ export function register(api: AddonAPI<IAddon>) {
   // a late registration would silently take the default path for one boot.
   api.registerFeatureFlags(LITEMESH_FEATURE_FLAGS)
 
-  // `--backend native|wasm` must be read before the first loadWasm(); the test
+  // `--backend native|wasm` must be read before the engine is loaded; the test
   // harness's own --backend handling runs far too late for it.
   const backend = getArg('backend')
   if (backend) {
     ;(globalThis as {__SCULPTCORE_BACKEND?: string}).__SCULPTCORE_BACKEND = backend
   }
 
-  // Nothing may deserialize a LiteMesh before the engine is up, so hold the
-  // boot open until it is. Kicking it off here rather than at module load keeps
-  // a force-disabled litemesh from paying for a load it will never use.
-  const engineReady = loadWasm()
+  // A LiteMesh cannot be read before the engine is up, so the boot waits for it.
+  // Loading starts here so that a disabled litemesh never pays for it. `getWasm`
+  // loads one engine per page: meshes and the mesh log hold pointers into it.
+  const engineReady = getWasm()
   api.registerBootTask(async () => {
     await engineReady
   }, 'litemesh: sculptcore engine')

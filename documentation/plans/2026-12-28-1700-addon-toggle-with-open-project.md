@@ -1,6 +1,6 @@
 # Turning an addon on or off while a project is open
 
-Status: planned, and reviewed once by an agent with fresh context. No stage has started.
+Status: stage 1 is done. The plan was reviewed once by an agent with fresh context.
 
 This plan fixes item W4 of the follow-up tasks in path.ux
 (documentation/plans/property-followup-tasks.md). It also fixes three other faults that were found while
@@ -84,12 +84,15 @@ Saving and loading the 1.5 MB test project took about 0.4 s in total.
 
 ## Stage 1: load the engine once
 
-Status: not started.
+Status: done.
 
-- Call `getWasm()` instead of `loadWasm()` in `register`. It returns the engine that is already loaded.
-- Check that the first call still happens after `--backend` has been read.
-- Test: turn `litemesh` off and on twice, with a wait after each. Undo and redo older strokes, then make a
-  new one. `getWasmImmediate()` returns the same object throughout.
+- `register` calls `getWasm()`, which returns the engine that is already loaded. The first call still happens
+  after `--backend` has been read.
+- Test: tests/integration/litemesh_toggle.test.ts turns `litemesh` off and on twice, undoes and redoes older
+  strokes, and makes a new one. It runs on both backends.
+  - On the old build, all three checks fail with the wasm engine. With the native engine only the check that
+    the engine stays the same fails, because its interfaces share one heap.
+- If the first load fails, turning the addon off and on does not try again. The app has to be restarted.
 
 ## Stage 2: make undo survive a reload
 
