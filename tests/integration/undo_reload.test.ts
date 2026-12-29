@@ -22,6 +22,8 @@ interface EvalResult {
   runs: Record<string, number[][]>
   /** A sum over the litemesh's UVs after each step. */
   uvs: number[]
+  /** The same around a UV edit and then a stroke that changes the topology. */
+  uvsAndStroke: number[]
   /** The same as `runs` for a leafmesh, with a sum over its UVs and the selected vertex count. */
   leaf: number[][]
 }
@@ -102,6 +104,14 @@ const EVAL = `(async () => {
     for (const step of [resetUVs, addLight, undo, undo, redo]) {
       await step()
       r.uvs.push(lookUVs())
+    }
+
+    await undo()
+    r.uvsAndStroke = [lookUVs()]
+    const steps = [resetUVs, dyntopoStroke(0.5), undo, undo, redo, redo, undoReloaded, undoReloaded, redoReloaded]
+    for (const step of steps) {
+      await step()
+      r.uvsAndStroke.push(lookUVs())
     }
 
     // a leafmesh grid with a gap in its vertex numbers
@@ -229,6 +239,13 @@ describeRun.each(backendTable(backends))('undo across a reload of the scene (%s)
     expect(result.error).toBeUndefined()
     expect(after).not.toBe(before)
     expect(rest).toEqual([after, after, before, after])
+  })
+
+  test('a UV edit undoes and redoes after a stroke that changed the topology was undone', () => {
+    const [before, edited, stroked, ...rest] = result.uvsAndStroke
+    expect(result.error).toBeUndefined()
+    expect(new Set([before, edited, stroked]).size).toBe(3)
+    expect(rest).toEqual([edited, before, edited, stroked, edited, before, edited])
   })
 
   test('a selection, a move and a UV edit of a leafmesh undo', () => {
