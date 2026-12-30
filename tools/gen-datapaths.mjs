@@ -31,7 +31,7 @@
  * Usage: node tools/gen-datapaths.mjs
  */
 import {copyFile, readFile, writeFile, mkdir, rm} from 'node:fs/promises'
-import {existsSync} from 'node:fs'
+import {existsSync, globSync, readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve, dirname} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
@@ -61,9 +61,19 @@ const GEN_ENTRY_NAME = 'registerBuiltinAddons'
 
 /** Manifest id + absolute entry module of every builtin addon that is in this build. */
 function builtinAddonEntries() {
-  return discoverBuiltins()
-    .filter(({available, manifest}) => available && manifest.entry)
-    .map(({addonDir, manifest}) => ({id: manifest.id, entry: resolve(addonDir, manifest.entry)}))
+  const unavailable = new Set(
+    discoverBuiltins()
+      .filter((b) => !b.available)
+      .map((b) => b.id)
+  )
+  const entries = []
+  for (const manifestPath of globSync(resolve(REPO_ROOT, 'addons/builtin/*/manifest.json'))) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    if (manifest?.entry && !unavailable.has(manifest.id)) {
+      entries.push({id: manifest.id, entry: resolve(dirname(manifestPath), manifest.entry)})
+    }
+  }
+  return entries
 }
 
 function genEntrySrc() {
