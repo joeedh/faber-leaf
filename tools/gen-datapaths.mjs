@@ -18,6 +18,10 @@
  * api-paths.json, reading a container's declared prefix off `withDataPrefix`,
  * and is what the app relies on.
  *
+ * If a builtin addon is not in this build (tools/builtin_addons.js), its paths would be
+ * missing from the catalog. The API is still loaded, which checks that it works without
+ * the addon, but the committed catalog stays as it is.
+ *
  * Outputs:
  *   scripts/data_api/generated/api-paths.json   machine-readable catalog
  *   scripts/data_api/generated/API_PATHS.md      human/LLM reference
@@ -26,14 +30,15 @@
  *
  * Usage: node tools/gen-datapaths.mjs
  */
-import {readFile, writeFile, mkdir, rm} from 'node:fs/promises'
-import {existsSync, globSync, readFileSync} from 'node:fs'
+import {copyFile, readFile, writeFile, mkdir, rm} from 'node:fs/promises'
+import {existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve, dirname} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 
 import {walkAPI, normalizePath} from '../scripts/path.ux/buildtools/datapath-walker.mjs'
 import {renderJSON, renderMarkdown} from '../scripts/path.ux/buildtools/gen-datapaths.mjs'
+import {describeUnavailable, discoverBuiltins} from './builtin_addons.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(__dirname, '..')
@@ -54,16 +59,11 @@ const EXPORT_NAME = 'getDataAPI'
 // addon whose hook throws is reported and skipped rather than failing the run.
 const GEN_ENTRY_NAME = 'registerBuiltinAddons'
 
-/** Manifest id + absolute entry module of every builtin addon. */
+/** Manifest id + absolute entry module of every builtin addon that is in this build. */
 function builtinAddonEntries() {
-  const entries = []
-  for (const manifestPath of globSync(resolve(REPO_ROOT, 'addons/builtin/*/manifest.json'))) {
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    if (manifest?.entry) {
-      entries.push({id: manifest.id, entry: resolve(dirname(manifestPath), manifest.entry)})
-    }
-  }
-  return entries
+  return discoverBuiltins()
+    .filter(({available, manifest}) => available && manifest.entry)
+    .map(({addonDir, manifest}) => ({id: manifest.id, entry: resolve(addonDir, manifest.entry)}))
 }
 
 function genEntrySrc() {
@@ -332,6 +332,14 @@ async function main() {
     console.error('[gen-datapaths] failed to load scripts/data_api/api_define.js:')
     console.error('  ' + (err?.stack ?? err?.message ?? err))
     process.exitCode = 1
+    return
+  }
+
+  const unavailable = describeUnavailable()
+  if (unavailable.length > 0) {
+    await mkdir(dirname(ESLINT_CATALOG), {recursive: true})
+    await copyFile(join(OUT_DIR, 'api-paths.json'), ESLINT_CATALOG)
+    console.log(`[gen-datapaths] kept the committed catalog, because of ${unavailable.join('; ')}`)
     return
   }
 
