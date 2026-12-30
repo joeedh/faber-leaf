@@ -13,6 +13,8 @@ import os from 'node:os'
 import Path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
+import {TEMP_PREFIX, tryRemove} from './temp_folders.mjs'
+
 const __filename = fileURLToPath(import.meta.url)
 export const REPO_ROOT = Path.resolve(Path.dirname(__filename), '../..')
 // The NW.js app root is the REPO ROOT (its package.json is the manifest, with
@@ -41,24 +43,25 @@ export function resolveNwjsExe(): string | undefined {
  * written no dump. Pass these right after the app dir at every launch site.
  */
 export function isolatedProfileArgs(): string[] {
-  // A Chromium profile is ~hundreds of MB, so retire this worker's previous one
-  // first: launches are synchronous, so at most one is live per worker at a time.
-  for (const old of profileDirs.splice(0)) fs.rmSync(old, {recursive: true, force: true})
-  const dir = fs.mkdtempSync(Path.join(os.tmpdir(), 'nwprof-'))
+  // Launches are synchronous, so the previous one of this test file has ended.
+  removeProfiles()
+  const dir = fs.mkdtempSync(Path.join(os.tmpdir(), TEMP_PREFIX))
   profileDirs.push(dir)
   return [`--user-data-dir=${dir}`]
 }
 
 const profileDirs: string[] = []
-process.on('exit', () => {
+
+/** What is still locked stays for the end of the run (`finishRun`). */
+function removeProfiles() {
   for (const dir of profileDirs.splice(0)) {
-    try {
-      fs.rmSync(dir, {recursive: true, force: true})
-    } catch {
-      /* best-effort: the OS temp sweeper gets the rest */
-    }
+    tryRemove(dir)
   }
-})
+}
+
+// Not process.on('exit'): jest gives each test file a copy of `process` whose
+// listeners never run, and a new profileDirs.
+afterAll(removeProfiles)
 
 /**
  * Boot NW.js headlessly with the given app args and return the parsed `--dump`

@@ -42,6 +42,10 @@ const config = {
     ? ['/node_modules/', '<rootDir>/lib/', '<rootDir>/fixtures/']
     : ['/node_modules/', '<rootDir>/lib/', '<rootDir>/fixtures/', ...SLOW_IGNORE],
 
+  // One temp folder for the whole run, deleted at its end (see temp_folders.mjs).
+  globalSetup   : '<rootDir>/integration/global_setup.mjs',
+  globalTeardown: '<rootDir>/integration/global_teardown.mjs',
+
   // Polyfills jsdom-missing browser globals (URL.createObjectURL etc.)
   setupFiles: ['<rootDir>/lib/jest-setup.ts'],
 
