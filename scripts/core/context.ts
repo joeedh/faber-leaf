@@ -34,7 +34,7 @@ import {Material} from './material'
 import {View3D} from '../editors/all.js'
 import {SceneObject} from '../sceneobject/sceneobject'
 import {areaclasses, AreaFlags} from '../path.ux/scripts/screen/area_base'
-import {RootLoadFileOp} from './gen_default_file'
+import {RootLoadFileOp} from './root_load_file_op'
 
 type AppLibrary = Library & {material: BlockSet<Material>; scene: BlockSet<Scene>}
 
