@@ -191,8 +191,10 @@ jobs:
       #
       # The wall-clock-dominating suites in tests/integration/slow.mjs are
       # excluded by construction; they belong on a nightly `pnpm test:slow`.
+      #
+      # --continue: a failing package must not hide the results of the others.
       - name: Test
-        run: pnpm test
+        run: pnpm test --continue
 
   # Success criterion 0a: the host builds, typechecks and *runs* without the
   # engine. What it builds is the `faber-leaf-core` distribution — a real
