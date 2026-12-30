@@ -143,6 +143,16 @@ never clobbers another's window, lock, or dumps. Within one worktree:
 - The launcher **prints** the chosen profile + Crashpad reports dir on startup.
 - Pass your own `--user-data-dir=…` to opt out of all of this.
 
+### Temporary folders of the integration suites
+
+- Each jest run of `tests/integration` makes one folder, `nwprof-run-*`, in the system's
+  temp folder and points `TEMP` to it, so `os.tmpdir()` in a suite is inside it. The folder is
+  deleted when the run ends: a suite may use `mkdtempSync` without cleaning up.
+- Set `SC_TEST_KEEP_TEMP=1` to keep the folder, for example to look at a failing suite's dumps.
+- A killed run leaves its folder behind. Later runs delete `nwprof-*` folders older than a day,
+  a few at a time.
+- The code is in `tests/integration/temp_folders.mjs`.
+
 ### Concurrency-safe `.sculptcore` storage
 
 The shared per-worktree `.sculptcore` (`settings.json`, `feature-flags.json`,
