@@ -193,8 +193,9 @@ jobs:
       # excluded by construction; they belong on a nightly `pnpm test:slow`.
       #
       # --continue: a failing package must not hide the results of the others.
+      # xvfb-run: NW.js needs an X server, also when it runs headlessly.
       - name: Test
-        run: pnpm test --continue
+        run: xvfb-run --auto-servernum pnpm test --continue
 
   # Success criterion 0a: the host builds, typechecks and *runs* without the
   # engine. What it builds is the `faber-leaf-core` distribution — a real
@@ -269,4 +270,4 @@ jobs:
       # defines zero feature flags — flags are addon-owned, so a build that
       # silently kept litemesh would report eleven and fail here.
       - name: Smoke test (boot, model, save, load)
-        run: pnpm smoke:core
+        run: xvfb-run --auto-servernum pnpm smoke:core
