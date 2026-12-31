@@ -13,7 +13,7 @@ import {fileURLToPath} from 'url'
 
 import {jest} from '@jest/globals'
 
-import {HotKey} from '../../scripts/path.ux/scripts/pathux'
+import {HotKey, platform} from '../../scripts/path.ux/scripts/pathux'
 
 import {
   _resetKeymapContributionsForTests,
@@ -27,6 +27,10 @@ import {
   registerLegacyStructNames,
   unregisterLegacyStructNames,
 } from '../../scripts/core/legacy_struct_migration'
+
+// The barrel starts an unawaited import() of its platform backend when it loads.
+// Jest must not tear the environment down before that import has finished.
+afterAll(() => platform.getPlatformAsync())
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
