@@ -11,9 +11,9 @@ import {areaclasses} from '../path.ux/scripts/screen/area_base'
 import addonManager, {type AddonOpResult} from '../addon/addon.js'
 import {listAppInstances, peekAppState, withAppInstance} from './app_instance'
 import {hasPendingBootTasks, runBootTasks} from './boot_tasks'
-import {RootLoadFileOp} from './gen_default_file'
 import {BlockTypes, Library, type DataBlock} from './lib_api'
 import {MissingDataBlock, putBackStandInStructs, takeStandInStructs, type StandInStruct} from './missing_addon'
+import {RootLoadFileOp} from './root_load_file_op'
 import {clearUndoStorage} from './undo_storage'
 
 /** One app instance's project, kept while an addon is changed. */

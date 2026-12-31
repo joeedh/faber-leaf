@@ -1,7 +1,7 @@
 import * as constants from './const'
 import type {AppState} from './appstate'
 import * as util from '../util/util'
-import {ArrayBufferProperty, ToolOp, UndoFlags} from '../path.ux/pathux'
+import {ToolOp, UndoFlags} from '../path.ux/pathux'
 import {SelMask} from './select_types'
 import {ScreenBlock} from '../editors/editor_base'
 import {Collection} from '../scene/collection'
@@ -12,6 +12,7 @@ import {genDefaultScreen} from '../editors/screengen'
 import {buildDefaultSceneContents, getDefaultToolMode} from './default_file'
 import {getAppStorage} from './app_storage'
 import {getAppState} from './app_instance'
+import {RootLoadFileOp} from './root_load_file_op'
 
 /*root operator for when loading files*/
 export class RootFileOp extends ToolOp<{}, {}, ToolContext> {
@@ -23,51 +24,6 @@ export class RootFileOp extends ToolOp<{}, {}, ToolContext> {
     }
   }
 }
-
-export class RootLoadFileOp extends ToolOp<
-  {
-    fileBuffer: ArrayBufferProperty
-  },
-  {},
-  ToolContext
-> {
-  constructor(buffer?: ArrayBuffer | SharedArrayBuffer) {
-    super()
-
-    if (buffer !== undefined) {
-      this.inputs.fileBuffer.setValue(buffer as ArrayBuffer)
-    }
-  }
-
-  // can only run in toolsys re-exec
-  static canRun(ctx: ToolContext, toolop?: ToolOp) {
-    return false
-  }
-
-  static tooldef() {
-    return {
-      undoflag: UndoFlags.IS_UNDO_ROOT | UndoFlags.NO_UNDO,
-      uiname  : 'File Start',
-      toolpath: 'app.__load_file',
-      inputs: {
-        fileBuffer: new ArrayBufferProperty(),
-      },
-    }
-  }
-
-  exec(ctx: ToolContext) {
-    const {fileBuffer} = this.getInputs()
-    if (fileBuffer.byteLength > 0) {
-      ctx.state.loadFile(fileBuffer, {
-        reset_toolstack: false,
-        load_screen    : false,
-        load_settings  : false,
-        reset_context  : false,
-      })
-    }
-  }
-}
-ToolOp.register(RootLoadFileOp)
 
 /** Root operator that builds a file. */
 export class BasicFileOp extends ToolOp<{}, {}, ToolContext> {

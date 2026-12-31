@@ -102,7 +102,7 @@ const EVAL = `globalThis.__distSmoke = (async () => {
     if (ns) {
       // Cube + tube, modelled by the real ToolOps with undo/redo checked at
       // every step. This is the "model something" half of the smoke test.
-      const report = ns.runLeafMeshHeadlessDemo(ctx)
+      const report = await ns.runLeafMeshHeadlessDemo(ctx)
       out.demo = {
         ok    : report.ok,
         error : report.error ?? null,
